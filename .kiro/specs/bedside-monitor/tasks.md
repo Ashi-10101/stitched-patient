@@ -39,8 +39,8 @@ TypeScript in `apps/web/` (Next.js, Vitest, fast-check), plus one optional field
     - _Requirements: 9.3, 9.4, 9.5, 14.10_
     - Verify: standard.
 
-- [ ] 3. Implement the pure waveform functions
-  - [ ] 3.1 Create `apps/web/src/lib/waveforms.ts`
+- [x] 3. Implement the pure waveform functions
+  - [x] 3.1 Create `apps/web/src/lib/waveforms.ts`
     - `phaseAdvance`, `ecgShape`, `plethShape`, `capnoShape`, `traceBaseline`, `TraceKind`, the raised-cosine bump helper, `R_PHASE` and `CAPNO_SCALE_MAX_MMHG`, with the shape constants of the design defined once under a `TODO(author)` comment naming open question 1.
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.11_
     - Verify: standard.

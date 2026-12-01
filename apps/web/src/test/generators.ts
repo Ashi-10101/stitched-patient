@@ -776,6 +776,28 @@ const arbPassingSpeechText: fc.Arbitrary<string> = fc.oneof(
   { weight: 1, arbitrary: fc.constantFrom('a'.repeat(200), '😨'.repeat(200)) },
 );
 
+// ---------------------------------------------------------------------------
+// Waveform generators (bedside-monitor design Property 1)
+// ---------------------------------------------------------------------------
+
+/** Phase in [0, 1). */
+export const arbPhase: fc.Arbitrary<number> = fc.double({ min: 0, max: 1, noNaN: true, maxExcluded: true });
+
+/** Time step in [0, 3600] seconds. */
+export const arbDt: fc.Arbitrary<number> = fc.double({ min: 0, max: 3600, noNaN: true });
+
+/** Rate in (0, 400] per minute. */
+export const arbPositiveRate: fc.Arbitrary<number> = fc.double({ min: 0, max: 400, noNaN: true, minExcluded: true });
+
+/** Invalid rate: 0, negative or non-finite. */
+export const arbInvalidRate: fc.Arbitrary<number> = fc.oneof(
+  fc.constant(0),
+  fc.double({ min: -400, max: 0, noNaN: true, maxExcluded: true }),
+  fc.constant(Number.NaN),
+  fc.constant(Number.POSITIVE_INFINITY),
+  fc.constant(Number.NEGATIVE_INFINITY),
+);
+
 /** `core` with an optional passing fragment before and after it. */
 function withPassingAffixes(core: fc.Arbitrary<string>): fc.Arbitrary<string> {
   return fc
