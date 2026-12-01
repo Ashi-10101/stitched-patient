@@ -20,21 +20,21 @@ TypeScript in `apps/web/` (Next.js, Vitest, fast-check), plus one optional field
 
 ## Tasks
 
-- [ ] 1. Confirm the Physiology_Service passes `play.opening` through unchanged (read-only)
+- [x] 1. Confirm the Physiology_Service passes `play.opening` through unchanged (read-only)
   - Read, without editing, the case loader, the schema validation and the Case_API response code under `services/physiology/` (find them with a search for `case-schema.json` and `play`). Confirm that the service validates against `cases/case-schema.json` and returns the `play` object as loaded, so a new optional `play.opening` reaches `CaseData.play.opening` (as play-mode 2.13 and patient-speech 1.6 did).
   - IF a typed model, a whitelist or a copy step would drop or reject `play.opening`, THEN stop and ask the user. Do not edit the service.
   - Files: none changed.
   - _Requirements: 9.6, 13.1_
   - Verify: `git status --short` prints nothing new; `git status --short services/physiology/` prints nothing.
 
-- [ ] 2. Add the optional Opening_Section to the schema, the case file and the types
-  - [ ] 2.1 Add `openingSection` and `play.opening` to the schema, the case block and the TypeScript types
+- [x] 2. Add the optional Opening_Section to the schema, the case file and the types
+  - [x] 2.1 Add `openingSection` and `play.opening` to the schema, the case block and the TypeScript types
     - `cases/case-schema.json`: add the `openingSection` definition (`situationText` 1 to 120 characters, required; `references` optional, at least one non-empty string; `additionalProperties: false`) and `play.properties.opening`. Leave `variantOverrides` unchanged.
     - `cases/adult-tension-pneumothorax.yaml`: add only the `play.opening` block with the draft `situationText` and the comment line `# TODO(author): bedside-monitor spec draft, review the situation line` directly above it. No other line changes.
     - `apps/web/src/types/index.ts`: add `OpeningSection` and `PlaySection.opening?`.
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 13.2_
     - Verify: standard; plus `python scripts/validate-case.py cases/adult-tension-pneumothorax.yaml` in the one-off physiology container used by `.kiro/hooks/case-check.json` reports the Base_Case and both Resolved_Cases valid and exits 0 (Req 9.6); `git diff cases/adult-tension-pneumothorax.yaml` shows only added lines.
-  - [ ] 2.2 Add the opening case-content tests
+  - [x] 2.2 Add the opening case-content tests
     - `apps/web/src/lib/caseContent.test.ts`: `play.opening` present and deep-equal in the Base_Case and every Resolved_Case; no Variant `overrides` and no `variantOverrides` schema property named `opening`; no Side_Word or Diagnosis_Term in `situationText` (case-insensitive); `OPENING_MARK = 'bedside-monitor spec'` and the path pattern `^play\.opening\.situationText$` join the TODO-marker rules as `SPEECH_MARK` does. Failures name the Variant_Id, the field path and the text, and the tests fail when `play.opening` is missing.
     - _Requirements: 9.3, 9.4, 9.5, 14.10_
     - Verify: standard.

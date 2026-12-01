@@ -276,10 +276,21 @@ const SPEECH_ITEM_PATTERNS: RegExp[] = [
   /^play\.speech\.forbiddenTerms\[\d+\]$/,
 ];
 
+/**
+ * Field paths added by the bedside-monitor spec: the Opening_Section
+ * `situationText`. Its TODO(author) marker must contain `OPENING_MARK`
+ * (bedside-monitor 9.2).
+ */
+const OPENING_MARK = 'bedside-monitor spec';
+const OPENING_ITEM_PATTERNS: RegExp[] = [
+  /^play\.opening\.situationText$/,
+];
+
 /** Field paths that need a TODO(author) marker, besides every number in the Play_Section. */
 const TEXT_ITEM_PATTERNS: RegExp[] = [
   ...BEDSIDE_EXAM_ITEM_PATTERNS,
   ...SPEECH_ITEM_PATTERNS,
+  ...OPENING_ITEM_PATTERNS,
   /^play\.status\.rules\[\d+\]\.sentence$/,
   /^play\.status\.defaultSentence$/,
   // Draft text values (author away): goal text, diagnosis terms.
@@ -305,6 +316,7 @@ function coveringReferencesPaths(path: string): Array<Array<string | number>> {
   }
   if (path.startsWith('play.exam.')) return [['play', 'exam', 'references']];
   if (path.startsWith('play.speech.')) return [['play', 'speech', 'references']];
+  if (path.startsWith('play.opening.')) return [['play', 'opening', 'references']];
   const variantHint = /^variants\[(\d+)\]\.overrides\.hints\[(\d+)\]/.exec(path);
   if (variantHint) {
     return [['variants', Number(variantHint[1]), 'overrides', 'hints', Number(variantHint[2]), 'references']];
@@ -398,6 +410,10 @@ function checkTodoMarkers(doc: Document, lineCounter: LineCounter, lines: string
       failures.push(
         `${path} (line ${lineIdx + 1}) has no TODO(author) comment on its line or the line directly above`,
       );
+    } else if (OPENING_ITEM_PATTERNS.some((p) => p.test(path))) {
+      if (!marker.includes(OPENING_MARK)) {
+        failures.push(`${path} (line ${lineIdx + 1}) TODO(author) comment does not contain "${OPENING_MARK}"`);
+      }
     } else if (SPEECH_ITEM_PATTERNS.some((p) => p.test(path))) {
       if (!marker.includes(SPEECH_MARK)) {
         failures.push(`${path} (line ${lineIdx + 1}) TODO(author) comment does not contain "${SPEECH_MARK}"`);
@@ -1189,8 +1205,9 @@ function checkSpeechTodoMarkers(doc: Document, lineCounter: LineCounter, lines: 
 const SCHEMA_PATH = fileURLToPath(new URL('../../../../cases/case-schema.json', import.meta.url));
 
 /**
- * The Variant_Overrides definition has no `speech` property and rejects
- * additional properties, so `speech` is no Override_Target (patient-speech 1.5).
+ * The Variant_Overrides definition has no `speech` or `opening` property and
+ * rejects additional properties, so `speech` and `opening` are not
+ * Override_Targets (patient-speech 1.5, bedside-monitor 9.3).
  */
 function checkVariantOverridesSchema(schema: unknown): string[] {
   const definitions = isPlainObject(schema) ? schema.definitions : undefined;
@@ -1200,12 +1217,78 @@ function checkVariantOverridesSchema(schema: unknown): string[] {
   if (isPlainObject(def.properties) && 'speech' in def.properties) {
     failures.push('definitions.variantOverrides.properties has a speech property');
   }
+  if (isPlainObject(def.properties) && 'opening' in def.properties) {
+    failures.push('definitions.variantOverrides.properties has an opening property');
+  }
   if (def.additionalProperties !== false) {
     failures.push(
       `definitions.variantOverrides.additionalProperties is ${describeValue(def.additionalProperties)}, expected false`,
     );
   }
   return failures;
+}
+
+// ---------------------------------------------------------------------------
+// Opening_Section checkers (bedside-monitor Requirements 9.3 to 9.5)
+// ---------------------------------------------------------------------------
+
+const OPENING_MISSING = 'play.opening is missing';
+const OPENING_PATH = 'play.opening';
+
+/** The Base_Case defines `play.opening`, and no Variant's `overrides` has `opening` (bedside-monitor 9.3). */
+function checkOpeningInBaseOnly(base: BaseCase): string[] {
+  if (!base.play?.opening) return [OPENING_MISSING];
+  return (base.variants ?? [])
+    .filter((v) => isPlainObject(v?.overrides) && 'opening' in v.overrides)
+    .map((v) => `variant '${v.id}': overrides has opening`);
+}
+
+/**
+ * The Opening_Sections of all Resolved_Cases are deep-equal; names the first
+ * differing path per Variant (bedside-monitor 9.3).
+ */
+function checkOpeningEqualAcrossVariants(cases: ResolvedEntry[]): string[] {
+  if (cases.length === 0) return [NO_VARIANTS];
+  const missing = cases.filter(({ data }) => !data.play?.opening).map(({ id }) => `variant '${id}': ${OPENING_MISSING}`);
+  if (missing.length > 0) return missing;
+  const [first, ...rest] = cases;
+  return rest.flatMap(({ id, data }) =>
+    differences(data.play?.opening, first.data.play?.opening, OPENING_PATH)
+      .slice(0, 1)
+      .map(
+        (d) => `variant '${id}': ${d.path} is ${describeValue(d.actual)}, ${describeValue(d.expected)} in variant '${first.id}'`,
+      ),
+  );
+}
+
+/** The `situationText` contains no Side_Word and no Diagnosis_Term (bedside-monitor 9.5). */
+function checkOpeningSituationText(c: CaseData): string[] {
+  const play = c.play;
+  if (!play?.opening) return [OPENING_MISSING];
+  const text = play.opening.situationText;
+  if (typeof text !== 'string') return ['play.opening.situationText is missing'];
+  const failures: string[] = [];
+  for (const word of sideWordsIn(text)) {
+    failures.push(`play.opening.situationText "${text}" contains Side_Word "${word}"`);
+  }
+  const terms = (play.diagnosisTerms ?? []).filter((t) => typeof t === 'string' && t.length > 0);
+  if (terms.length === 0) failures.push('play.diagnosisTerms is empty');
+  for (const term of terms) {
+    if (text.toLowerCase().includes(term.toLowerCase())) {
+      failures.push(`play.opening.situationText "${text}" contains Diagnosis_Term "${term}"`);
+    }
+  }
+  return failures;
+}
+
+/**
+ * The TODO(author) markers of `checkTodoMarkers` on the `situationText`
+ * (bedside-monitor 9.4), failing without an Opening_Section (bedside-monitor 9.2).
+ */
+function checkOpeningTodoMarkers(doc: Document, lineCounter: LineCounter, lines: string[]): string[] {
+  const openingNode = doc.getIn(['play', 'opening'], true);
+  if (!isMap(openingNode)) return [OPENING_MISSING];
+  return checkTodoMarkers(doc, lineCounter, lines).filter((f) => f.startsWith(`${OPENING_PATH}.`));
 }
 
 const DATA_CHECKERS: Array<[string, (c: CaseData) => string[]]> = [
@@ -1857,5 +1940,125 @@ describe('patient-speech checkers on broken copies', () => {
       'definitions.variantOverrides.additionalProperties is absent, expected false',
     ]);
     expect(checkVariantOverridesSchema({})).toEqual(['definitions.variantOverrides is missing']);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Opening (bedside-monitor Requirements 9.3 to 9.5)
+// ---------------------------------------------------------------------------
+
+describe('bedside-monitor: the shipped Opening_Section', () => {
+  it('is defined in the Base_Case and in no Variant (9.3)', () => {
+    expect(checkOpeningInBaseOnly(BASE_CASE)).toEqual([]);
+  });
+
+  it('is deep-equal in both Resolved_Cases (9.3)', () => {
+    expect(RESOLVED).toHaveLength(2);
+    expect(checkOpeningEqualAcrossVariants(RESOLVED)).toEqual([]);
+  });
+
+  it('case-schema.json keeps opening out of the Variant_Overrides (9.3)', () => {
+    expect(checkVariantOverridesSchema(JSON.parse(readFileSync(SCHEMA_PATH, 'utf8')))).toEqual([]);
+  });
+
+  it('per Resolved_Case, the situationText has no Side_Word and no Diagnosis_Term (9.5)', () => {
+    expect(perVariant(RESOLVED, checkOpeningSituationText)).toEqual([]);
+  });
+
+  it('the situationText has a TODO(author) marker naming the bedside-monitor spec (9.4)', () => {
+    expect(checkOpeningTodoMarkers(PARSED.doc, PARSED.lineCounter, PARSED.lines)).toEqual([]);
+  });
+});
+
+describe('bedside-monitor: opening checkers on broken copies', () => {
+  /** The same failure once per Variant, as a change to the shared Opening_Section gives. */
+  const both = (...failures: string[]) =>
+    ['left', 'right'].flatMap((id) => failures.map((f) => `variant '${id}': ${f}`));
+
+  it(`every opening check fails with "${OPENING_MISSING}" without an Opening_Section or a Play_Section`, () => {
+    const noOpening = structuredClone(BASE_CASE);
+    delete noOpening.play!.opening;
+    const noPlay = structuredClone(BASE_CASE);
+    delete noPlay.play;
+    for (const base of [noOpening, noPlay]) {
+      expect(checkOpeningInBaseOnly(base)).toEqual([OPENING_MISSING]);
+    }
+    expect(perVariant(resolveAll(noOpening), checkOpeningSituationText)).toEqual(both(OPENING_MISSING));
+    expect(checkOpeningEqualAcrossVariants(resolveAll(noOpening))).toEqual(both(OPENING_MISSING));
+    expect(checkOpeningEqualAcrossVariants([])).toEqual([NO_VARIANTS]);
+
+    const docNoOpening = PARSED.doc.clone();
+    docNoOpening.deleteIn(['play', 'opening']);
+    expect(checkOpeningTodoMarkers(docNoOpening, PARSED.lineCounter, PARSED.lines)).toEqual([OPENING_MISSING]);
+    const docNoPlay = PARSED.doc.clone();
+    docNoPlay.delete('play');
+    expect(checkOpeningTodoMarkers(docNoPlay, PARSED.lineCounter, PARSED.lines)).toEqual([OPENING_MISSING]);
+  });
+
+  it('names the Variant whose overrides set opening (9.3)', () => {
+    const b = structuredClone(BASE_CASE);
+    (b.variants![1].overrides as unknown as Record<string, unknown>).opening = structuredClone(b.play!.opening);
+    expect(checkOpeningInBaseOnly(b)).toEqual(["variant 'right': overrides has opening"]);
+  });
+
+  it('names the first path where the Opening_Sections of the Resolved_Cases differ (9.3)', () => {
+    const right = structuredClone(CASE_RIGHT);
+    right.play!.opening!.situationText = 'A different situation.';
+    expect(
+      checkOpeningEqualAcrossVariants([{ id: 'left', data: CASE_LEFT }, { id: 'right', data: right }]),
+    ).toEqual([
+      `variant 'right': play.opening.situationText is "A different situation.", ${JSON.stringify(CASE_LEFT.play!.opening!.situationText)} in variant 'left'`,
+    ]);
+  });
+
+  it('names the situationText with a Side_Word or a Diagnosis_Term, once per Variant (9.5)', () => {
+    const left = structuredClone(BASE_CASE);
+    const leftText = "It's 3 a.m. Your patient's left side hurts.";
+    left.play!.opening!.situationText = leftText;
+    expect(perVariant(resolveAll(left), checkOpeningSituationText)).toEqual(
+      both(`play.opening.situationText "${leftText}" contains Side_Word "left"`),
+    );
+
+    const tension = structuredClone(BASE_CASE);
+    const tensionText = "It's 3 a.m. Your patient has tension.";
+    tension.play!.opening!.situationText = tensionText;
+    expect(perVariant(resolveAll(tension), checkOpeningSituationText)).toEqual(
+      both(`play.opening.situationText "${tensionText}" contains Diagnosis_Term "tension"`),
+    );
+  });
+
+  it('names the situationText whose marker is missing or does not name the bedside-monitor spec, and honours play.opening.references (9.4)', () => {
+    const marker =
+      '    # TODO(author): bedside-monitor spec draft, review the situation line\n';
+    expect(CASE_TEXT).toContain(marker);
+    const noMarker = parseCase(CASE_TEXT.replace(marker, ''));
+    const missing = checkOpeningTodoMarkers(noMarker.doc, noMarker.lineCounter, noMarker.lines);
+    expect(missing).toHaveLength(1);
+    expect(missing[0]).toContain('play.opening.situationText');
+    expect(missing[0]).toContain('has no TODO(author) comment');
+    expect(checkTodoMarkers(noMarker.doc, noMarker.lineCounter, noMarker.lines)).toEqual(missing);
+
+    const wrongMark = parseCase(
+      CASE_TEXT.replace(marker, '    # TODO(author): opening situation line - pending author review\n'),
+    );
+    const failures = checkOpeningTodoMarkers(wrongMark.doc, wrongMark.lineCounter, wrongMark.lines);
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toContain('play.opening.situationText');
+    expect(failures[0]).toContain(`does not contain "${OPENING_MARK}"`);
+
+    const opening = wrongMark.doc.getIn(['play', 'opening'], true);
+    if (!isMap(opening)) throw new Error('play.opening is not a map');
+    opening.set('references', wrongMark.doc.createNode(['A citation']));
+    expect(checkOpeningTodoMarkers(wrongMark.doc, wrongMark.lineCounter, wrongMark.lines)).toEqual([]);
+  });
+
+  it('names an opening property in the Variant_Overrides schema (9.3)', () => {
+    const schema = JSON.parse(readFileSync(SCHEMA_PATH, 'utf8')) as {
+      definitions: { variantOverrides: { properties: Record<string, unknown>; additionalProperties?: unknown } };
+    };
+    schema.definitions.variantOverrides.properties.opening = { $ref: '#/definitions/openingSection' };
+    expect(checkVariantOverridesSchema(schema)).toEqual([
+      'definitions.variantOverrides.properties has an opening property',
+    ]);
   });
 });

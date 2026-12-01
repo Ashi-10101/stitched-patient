@@ -148,9 +148,16 @@ export interface Hint {
   references?: string[];
 }
 
+export interface OpeningSection {
+  situationText: string;
+  references?: string[];
+}
+
 export interface PlaySection {
   goalText: string;
   diagnosisTerms: string[];
+  /** Opening scene (bedside-monitor Requirement 9). */
+  opening?: OpeningSection;
   avatar?: { referenceTidalVolumeMl?: number };
   endings: {
     rescued: ConditionGroup & { requiredInterventions?: string[]; references?: string[] };

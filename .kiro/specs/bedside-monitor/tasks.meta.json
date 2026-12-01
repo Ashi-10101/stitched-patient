@@ -1,0 +1,78 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Confirm the Physiology_Service passes `play.opening` through unchanged (read-only)": [
+      {
+        "executionId": "915f8491-5033-429b-b3d1-8818fb45cd3c",
+        "chatSessionId": "sess_80940dba-bfb2-48c8-9333-996ce179652e",
+        "timestamp": 1796133433344
+      },
+      {
+        "executionId": "915f8491-5033-429b-b3d1-8818fb45cd3c",
+        "chatSessionId": "sess_80940dba-bfb2-48c8-9333-996ce179652e",
+        "timestamp": 1796133477300
+      }
+    ],
+    "2.1 Add `openingSection` and `play.opening` to the schema, the case block and the TypeScript types": [
+      {
+        "executionId": "915f8491-5033-429b-b3d1-8818fb45cd3c",
+        "chatSessionId": "sess_80940dba-bfb2-48c8-9333-996ce179652e",
+        "timestamp": 1796133481334
+      },
+      {
+        "executionId": "8a90cbea-be4d-47df-8e3d-689858cc74a6",
+        "chatSessionId": "sess_80940dba-bfb2-48c8-9333-996ce179652e",
+        "timestamp": 1796133663314
+      },
+      {
+        "executionId": "528d91a0-55b0-465d-b839-80caa2135144",
+        "chatSessionId": "sess_80940dba-bfb2-48c8-9333-996ce179652e",
+        "timestamp": 1796133874360
+      },
+      {
+        "executionId": "528d91a0-55b0-465d-b839-80caa2135144",
+        "chatSessionId": "sess_80940dba-bfb2-48c8-9333-996ce179652e",
+        "timestamp": 1796134069678
+      }
+    ],
+    "2.2 Add the opening case-content tests": [
+      {
+        "executionId": "528d91a0-55b0-465d-b839-80caa2135144",
+        "chatSessionId": "sess_80940dba-bfb2-48c8-9333-996ce179652e",
+        "timestamp": 1796134073679
+      },
+      {
+        "executionId": "528d91a0-55b0-465d-b839-80caa2135144",
+        "chatSessionId": "sess_80940dba-bfb2-48c8-9333-996ce179652e",
+        "timestamp": 1796134077496
+      },
+      {
+        "executionId": "60f72346-22b3-400c-a5f2-e1b25ca61a05",
+        "chatSessionId": "sess_80940dba-bfb2-48c8-9333-996ce179652e",
+        "timestamp": 1796135673700
+      },
+      {
+        "executionId": "60f72346-22b3-400c-a5f2-e1b25ca61a05",
+        "chatSessionId": "sess_80940dba-bfb2-48c8-9333-996ce179652e",
+        "timestamp": 1796136293996
+      }
+    ],
+    "2. Add the optional Opening_Section to the schema, the case file and the types": [
+      {
+        "executionId": "528d91a0-55b0-465d-b839-80caa2135144",
+        "chatSessionId": "sess_80940dba-bfb2-48c8-9333-996ce179652e",
+        "timestamp": 1796134077530
+      },
+      {
+        "executionId": "60f72346-22b3-400c-a5f2-e1b25ca61a05",
+        "chatSessionId": "sess_80940dba-bfb2-48c8-9333-996ce179652e",
+        "timestamp": 1796135677596
+      },
+      {
+        "executionId": "60f72346-22b3-400c-a5f2-e1b25ca61a05",
+        "chatSessionId": "sess_80940dba-bfb2-48c8-9333-996ce179652e",
+        "timestamp": 1796136294027
+      }
+    ]
+  }
+}
