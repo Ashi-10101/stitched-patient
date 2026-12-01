@@ -378,7 +378,7 @@ function sessionActions(childCps: CheckpointMetadata[], withSamples: boolean): S
 
 function buildSession(actions: SessionAction[], withCase = true): SessionUiState {
   const all: SessionAction[] = withCase
-    ? [{ type: 'caseLoaded', caseData: CASE, storedView: 'play' }, ...actions]
+    ? [{ type: 'caseLoaded', caseData: CASE, storedView: 'play', openingDismissed: false }, ...actions]
     : actions;
   return deepFreeze(all.reduce(sessionReducer, initialSessionState()));
 }

@@ -19,6 +19,7 @@ export interface SoundConditions {
   hasSample: boolean;
   ending: Ending;
   overallStatus: AlarmState;
+  /** SpO2 as a percentage (0-100), not a fraction. */
   spo2Displayed: number | null;
   heartRate: number;
 }

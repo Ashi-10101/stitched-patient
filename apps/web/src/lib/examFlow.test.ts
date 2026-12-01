@@ -112,7 +112,7 @@ describe('examButtonsDisabled (6.9)', () => {
 describe('exam flow: reducer and Exam_Record storage', () => {
   it('sends no request, adds one entry, changes nothing else, and keeps the record across a fork and a view switch (6.4, 6.5, 6.14, 7.2, 14.4)', () => {
     const before = run(initialSessionState(), [
-      { type: 'caseLoaded', caseData: structuredClone(CASE), storedView: null },
+      { type: 'caseLoaded', caseData: structuredClone(CASE), storedView: null, openingDismissed: false },
       { type: 'sessionLoaded', session: SESSION_MAIN },
       { type: 'checkpointsLoaded', byBranch: CHECKPOINTS },
       { type: 'examRecordRestored', record: [] },

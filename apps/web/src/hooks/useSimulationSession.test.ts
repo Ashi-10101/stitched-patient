@@ -192,3 +192,78 @@ describe('persistViewSelection and readStoredView', () => {
 // reducer action is tested in sessionState.test.ts (Property 16).
 // Here we document that the trigger exists and is called after a successful
 // intervention (Requirement 12.1).
+
+// bedside-monitor spec, Requirements 10.6, 10.7, 10.8: Opening helpers
+import {
+  openingKey,
+  readOpeningDismissed,
+  markOpeningDismissed,
+  storeOpeningDismissalOnViewSelect,
+} from './useSimulationSession';
+
+describe('openingKey, readOpeningDismissed, markOpeningDismissed', () => {
+  it('key is session-specific', () => {
+    expect(openingKey('s1')).toBe('stitched-patient:opening-dismissed:s1');
+    expect(openingKey('s2')).toBe('stitched-patient:opening-dismissed:s2');
+  });
+
+  it('readOpeningDismissed returns false when missing or unreadable', () => {
+    const storage = memoryStorage();
+    expect(readOpeningDismissed(storage, 's1')).toBe(false);
+    expect(readOpeningDismissed(throwingStorage, 's1')).toBe(false);
+  });
+
+  it('markOpeningDismissed writes the flag, readOpeningDismissed reads it back', () => {
+    const storage = memoryStorage();
+    markOpeningDismissed(storage, 's1');
+    expect(storage.data.get(openingKey('s1'))).toBe('1');
+    expect(readOpeningDismissed(storage, 's1')).toBe(true);
+  });
+
+  it('keeps the flag per sessionId', () => {
+    const storage = memoryStorage();
+    markOpeningDismissed(storage, 's1');
+    expect(readOpeningDismissed(storage, 's2')).toBe(false);
+  });
+
+  it('markOpeningDismissed swallows storage errors', () => {
+    expect(() => markOpeningDismissed(throwingStorage, 's1')).not.toThrow();
+  });
+});
+
+describe('shouldSendDefaultSpeed with openingShown', () => {
+  it('is false while openingShown is true', () => {
+    const storage = memoryStorage();
+    expect(shouldSendDefaultSpeed(storage, 's1', 'play', 'loaded', true)).toBe(false);
+  });
+
+  it('is true after openingShown becomes false', () => {
+    const storage = memoryStorage();
+    expect(shouldSendDefaultSpeed(storage, 's1', 'play', 'loaded', false)).toBe(true);
+  });
+});
+
+describe('dismissal on clinician switch while openingShown (10.7)', () => {
+  it('stores dismissal when switching to clinician while openingShown', () => {
+    const storage = memoryStorage();
+    storeOpeningDismissalOnViewSelect(storage, 's1', 'clinician', true);
+    expect(readOpeningDismissed(storage, 's1')).toBe(true);
+  });
+
+  it('does nothing when switching to play', () => {
+    const storage = memoryStorage();
+    storeOpeningDismissalOnViewSelect(storage, 's1', 'play', true);
+    expect(readOpeningDismissed(storage, 's1')).toBe(false);
+  });
+
+  it('does nothing when openingShown is false', () => {
+    const storage = memoryStorage();
+    storeOpeningDismissalOnViewSelect(storage, 's1', 'clinician', false);
+    expect(readOpeningDismissed(storage, 's1')).toBe(false);
+  });
+
+  it('does not throw when storage throws', () => {
+    expect(() => storeOpeningDismissalOnViewSelect(throwingStorage, 's1', 'clinician', true)).not.toThrow();
+  });
+});
+

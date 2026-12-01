@@ -54,11 +54,19 @@ const RAMP_MS = 5;
  * Requirements 6.5, 6.6, 6.7
  */
 export function createAudioOutput(
-  factory: () => AudioContextLike | null
+  factory: () => AudioContextLike | null,
+  onStatusChange?: (status: AudioOutputStatus) => void
 ): AudioOutput {
   let ctx: AudioContextLike | null = null;
   let status: AudioOutputStatus = 'off';
   let on = false;
+
+  function setStatus(newStatus: AudioOutputStatus) {
+    if (status !== newStatus) {
+      status = newStatus;
+      onStatusChange?.(status);
+    }
+  }
 
   return {
     get status() {
@@ -69,7 +77,7 @@ export function createAudioOutput(
       if (!on) return;
       if (status === 'unavailable') return;
       if (ctx !== null && ctx.state === 'running') {
-        status = 'running';
+        setStatus('running');
         return;
       }
 
@@ -77,7 +85,7 @@ export function createAudioOutput(
         if (ctx === null) {
           const newCtx = factory();
           if (newCtx === null) {
-            status = 'unavailable';
+            setStatus('unavailable');
             return;
           }
           ctx = newCtx;
@@ -85,35 +93,38 @@ export function createAudioOutput(
 
         if (ctx.state === 'suspended') {
           const resumePromise = ctx.resume();
+          setStatus('waiting');
           resumePromise.then(
             () => {
-              status = 'running';
+              // Only set 'running' if still on
+              if (on) {
+                setStatus('running');
+              }
             },
             () => {
-              status = 'unavailable';
+              setStatus('unavailable');
             }
           );
-          status = 'waiting';
         } else if (ctx.state === 'running') {
-          status = 'running';
+          setStatus('running');
         }
       } catch {
-        status = 'unavailable';
+        setStatus('unavailable');
       }
     },
 
     setOn(newOn: boolean) {
       on = newOn;
       if (!on) {
-        status = 'off';
+        setStatus('off');
       } else {
         // After restore of 'on', status is 'waiting'
         if (ctx === null) {
-          status = 'waiting';
+          setStatus('waiting');
         } else if (ctx.state === 'running') {
-          status = 'running';
+          setStatus('running');
         } else {
-          status = 'waiting';
+          setStatus('waiting');
         }
       }
     },

@@ -77,6 +77,11 @@ const CASE_WITHOUT_PLAY: CaseData = (() => {
   const { play: _play, ...rest } = structuredClone(CASE);
   return rest;
 })();
+const CASE_WITH_PLAY_NO_OPENING: CaseData = (() => {
+  const c = structuredClone(CASE_WITH_PLAY);
+  delete c.play!.opening;
+  return c;
+})();
 
 /** Every vital inside its case `normal` range. */
 function sample(t: number, overrides: Partial<VitalSigns> = {}): VitalSigns {
@@ -117,7 +122,7 @@ const CHECKPOINTS: Record<string, CheckpointMetadata[]> = {
 };
 
 function loaded(caseData: CaseData = CASE_WITH_PLAY): SessionUiState {
-  return reduce(initialSessionState(), { type: 'caseLoaded', caseData, storedView: null });
+  return reduce(initialSessionState(), { type: 'caseLoaded', caseData, storedView: null, openingDismissed: true });
 }
 
 // ---------------------------------------------------------------------------
@@ -126,7 +131,7 @@ function loaded(caseData: CaseData = CASE_WITH_PLAY): SessionUiState {
 
 describe('caseLoaded', () => {
   it('shows Play when the case has a Play_Section and no view was stored (1.1)', () => {
-    const next = reduce(initialSessionState(), { type: 'caseLoaded', caseData: CASE_WITH_PLAY, storedView: null });
+    const next = reduce(initialSessionState(), { type: 'caseLoaded', caseData: CASE_WITH_PLAY, storedView: null, openingDismissed: false });
     expect(next.view).toBe('play');
     expect(next.caseStatus).toBe('loaded');
     expect(next.caseData).toBe(CASE_WITH_PLAY);
@@ -140,6 +145,7 @@ describe('caseLoaded', () => {
       type: 'caseLoaded',
       caseData: CASE_WITH_PLAY,
       storedView: 'clinician',
+      openingDismissed: false,
     });
     expect(next.view).toBe('clinician');
   });
@@ -149,6 +155,7 @@ describe('caseLoaded', () => {
       type: 'caseLoaded',
       caseData: CASE_WITHOUT_PLAY,
       storedView: 'play',
+      openingDismissed: false,
     });
     expect(next.view).toBe('clinician');
     expect(next.endingCtx.play).toBeUndefined();
@@ -224,7 +231,8 @@ describe('viewSelected', () => {
 
     expect(next.view).toBe('clinician');
     for (const key of Object.keys(state) as (keyof SessionUiState)[]) {
-      if (key !== 'view') expect(next[key]).toBe(state[key]);
+      // viewSelected to clinician also clears openingShown (10.7)
+      if (key !== 'view' && key !== 'openingShown') expect(next[key]).toBe(state[key]);
     }
     expect(reduce(next, { type: 'viewSelected', view: 'clinician' })).toBe(next);
   });
@@ -1064,7 +1072,7 @@ describe('Rescue_Gate_Time in the reducer', () => {
     let state = reduce(initialSessionState(), { type: 'sessionLoaded', session: SESSION_MAIN });
     state = reduce(state, { type: 'interventionRecordRestored', record: [decompression('Left', 40, 'main')] });
     expect(gateOf(state)).toBe(Number.NEGATIVE_INFINITY);
-    state = reduce(state, { type: 'caseLoaded', caseData: CASE_WITH_PLAY, storedView: null });
+    state = reduce(state, { type: 'caseLoaded', caseData: CASE_WITH_PLAY, storedView: null, openingDismissed: false });
     expect(gateOf(state)).toBe(40);
 
     // checkpointsLoaded: on `child` with no lists, `main` is outside the lineage; the lists bound it at 60.
@@ -1259,7 +1267,7 @@ function toGateAction(state: SessionUiState, lc: LineageCase, op: GateOpSpec, fo
   const now = Math.max(branchStart, state.latestSample?.simulation_time ?? branchStart);
   switch (op.kind) {
     case 'case':
-      return { type: 'caseLoaded', caseData: GATE_CASES[op.variant % GATE_CASES.length], storedView: null };
+      return { type: 'caseLoaded', caseData: GATE_CASES[op.variant % GATE_CASES.length], storedView: null, openingDismissed: false };
     case 'session': {
       const ids = [lc.currentBranchId, ...lc.branches.map((b) => b.branch_id)];
       return { type: 'sessionLoaded', session: lineageSession(lc, ids[op.branchPick % ids.length]) };
@@ -2158,7 +2166,7 @@ describe('sessionReducer: Speech_State', () => {
   it('caseLoaded resets both fields', () => {
     const state = feed(onMain(CASE), range(0, 40));
     expect(state.speech).not.toBeNull();
-    const next = reduce(state, { type: 'caseLoaded', caseData: CASE, storedView: null });
+    const next = reduce(state, { type: 'caseLoaded', caseData: CASE, storedView: null, openingDismissed: false });
     expect(next.speech).toBeNull();
     expect(next.speechLastTime).toBeNull();
   });
@@ -2817,5 +2825,175 @@ describe('sessionReducer: branchPanelRefreshed', () => {
     const next = reduce(state, { type: 'branchPanelRefreshed', session, byBranch });
 
     expect(next).toBe(state);
+  });
+});
+
+// Feature: bedside-monitor, Property 15: Opening_Scene selection rule
+describe('openingShown logic', () => {
+  it('is true after caseLoaded exactly when view is play, case has play.opening, and not dismissed', () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          caseType: fc.constantFrom<'with-opening' | 'no-opening' | 'no-play'>('with-opening', 'no-opening', 'no-play'),
+          storedView: fc.constantFrom<View | null>('play', 'clinician', null),
+          dismissalFlag: fc.boolean(),
+        }),
+        ({ caseType, storedView, dismissalFlag }) => {
+          const caseData: CaseData =
+            caseType === 'with-opening'
+              ? { ...CASE_WITH_PLAY, play: { ...CASE_WITH_PLAY.play!, opening: { situationText: 'Test situation' } } }
+              : caseType === 'no-opening'
+                ? CASE_WITH_PLAY_NO_OPENING
+                : CASE_WITHOUT_PLAY;
+
+          const state = initialSessionState();
+          const next = reduce(state, {
+            type: 'caseLoaded',
+            caseData,
+            storedView,
+            openingDismissed: dismissalFlag,
+          });
+
+          const computedView = caseData.play !== undefined ? (storedView ?? 'play') : 'clinician';
+          const hasOpeningField = caseData.play?.opening !== undefined;
+          const expectedOpeningShown = computedView === 'play' && hasOpeningField && !dismissalFlag;
+
+          expect(next.openingShown).toBe(expectedOpeningShown);
+        },
+      ),
+      PBT_PARAMS,
+    );
+  });
+
+  it('openingDismissed action clears openingShown', () => {
+    const caseData: CaseData = {
+      ...CASE_WITH_PLAY,
+      play: { ...CASE_WITH_PLAY.play!, opening: { situationText: 'Test situation' } },
+    };
+    let state = initialSessionState();
+    state = reduce(state, {
+      type: 'caseLoaded',
+      caseData,
+      storedView: null,
+      openingDismissed: false,
+    });
+
+    expect(state.openingShown).toBe(true);
+
+    const next = reduce(state, { type: 'openingDismissed' });
+    expect(next.openingShown).toBe(false);
+  });
+
+  it('viewSelected to clinician clears openingShown', () => {
+    const caseData: CaseData = {
+      ...CASE_WITH_PLAY,
+      play: { ...CASE_WITH_PLAY.play!, opening: { situationText: 'Test situation' } },
+    };
+    let state = initialSessionState();
+    state = reduce(state, {
+      type: 'caseLoaded',
+      caseData,
+      storedView: null,
+      openingDismissed: false,
+    });
+
+    expect(state.openingShown).toBe(true);
+
+    const next = reduce(state, { type: 'viewSelected', view: 'clinician' });
+    expect(next.openingShown).toBe(false);
+  });
+
+  it('viewSelected to play does not set openingShown back to true', () => {
+    const caseData: CaseData = {
+      ...CASE_WITH_PLAY,
+      play: { ...CASE_WITH_PLAY.play!, opening: { situationText: 'Test situation' } },
+    };
+    let state = initialSessionState();
+    state = reduce(state, {
+      type: 'caseLoaded',
+      caseData,
+      storedView: null,
+      openingDismissed: false,
+    });
+
+    expect(state.openingShown).toBe(true);
+
+    // Dismiss the opening
+    state = reduce(state, { type: 'openingDismissed' });
+    expect(state.openingShown).toBe(false);
+
+    // Switch to clinician
+    state = reduce(state, { type: 'viewSelected', view: 'clinician' });
+    expect(state.openingShown).toBe(false);
+
+    // Switch back to play - openingShown should stay false
+    const next = reduce(state, { type: 'viewSelected', view: 'play' });
+    expect(next.openingShown).toBe(false);
+  });
+
+  // Feature: bedside-monitor, Property 15: Opening_Scene selection rule
+  it('Property 15: openingShown is set once by caseLoaded and never set back to true', () => {
+    /** Validates: Requirements 10.1, 10.7, 10.10 */
+    fc.assert(
+      fc.property(
+        fc.record({
+          caseType: fc.constantFrom<'with-opening' | 'no-opening' | 'no-play'>('with-opening', 'no-opening', 'no-play'),
+          storedView: fc.constantFrom<View | null>('play', 'clinician', null),
+          dismissalFlag: fc.boolean(),
+          actions: fc.array(
+            fc.oneof(
+              fc.record({ type: fc.constant('viewSelected' as const), view: fc.constantFrom<View>('play', 'clinician') }),
+              fc.record({ type: fc.constant('openingDismissed' as const) }),
+            ),
+            { maxLength: 10 },
+          ),
+        }),
+        ({ caseType, storedView, dismissalFlag, actions }) => {
+          // Generate case with or without play.opening
+          const caseData: CaseData =
+            caseType === 'with-opening'
+              ? { ...CASE_WITH_PLAY, play: { ...CASE_WITH_PLAY.play!, opening: { situationText: 'Test situation' } } }
+              : caseType === 'no-opening'
+                ? CASE_WITH_PLAY_NO_OPENING
+                : CASE_WITHOUT_PLAY;
+
+          // Apply caseLoaded
+          let state = initialSessionState();
+          state = reduce(state, {
+            type: 'caseLoaded',
+            caseData,
+            storedView,
+            openingDismissed: dismissalFlag,
+          });
+
+          // Check openingShown after caseLoaded
+          const computedView = caseData.play !== undefined ? (storedView ?? 'play') : 'clinician';
+          const hasOpeningSection = caseData.play?.opening !== undefined;
+          const expectedAfterLoad = computedView === 'play' && hasOpeningSection && !dismissalFlag;
+
+          expect(state.openingShown).toBe(expectedAfterLoad);
+
+          // Track when openingShown transitions from true to false
+          let everBecameFalse = !state.openingShown;
+
+          // Apply random viewSelected / openingDismissed actions
+          for (const action of actions) {
+            const prevOpeningShown = state.openingShown;
+            state = reduce(state, action);
+            
+            // Track if it went from true to false
+            if (prevOpeningShown && !state.openingShown) {
+              everBecameFalse = true;
+            }
+            
+            // Once openingShown has been false, it must never become true again
+            if (everBecameFalse) {
+              expect(state.openingShown).toBe(false);
+            }
+          }
+        },
+      ),
+      PBT_PARAMS,
+    );
   });
 });

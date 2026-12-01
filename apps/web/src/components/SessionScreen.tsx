@@ -20,20 +20,22 @@ import { ViewSwitcher } from './ViewSwitcher';
 export const LOADING_TEXT = 'Loading session...';
 export const CONNECTING_TEXT = 'Connecting to simulation...';
 
-export type SessionScreenMode = 'loading' | 'connecting' | 'play' | 'clinician';
+export type SessionScreenMode = 'loading' | 'opening' | 'connecting' | 'play' | 'clinician';
 
 /**
  * Which content the screen shows, in this order:
  * - 'loading' while the case loads;
+ * - 'opening' when openingShown is true (Play view, case has play.opening, not dismissed);
  * - 'connecting' while the Vitals_Stream is not open and no sample has been
  *   delivered yet (after a sample, a disconnect keeps the current view);
  * - 'play' when the Play view is selected and the case has a Play_Section;
  * - 'clinician' otherwise (including a case that failed to load).
  */
 export function sessionScreenMode(
-  state: Pick<SessionUiState, 'caseStatus' | 'connected' | 'latestSample' | 'view' | 'caseData'>,
+  state: Pick<SessionUiState, 'caseStatus' | 'connected' | 'latestSample' | 'view' | 'caseData' | 'openingShown'>,
 ): SessionScreenMode {
   if (state.caseStatus === 'loading') return 'loading';
+  if (state.openingShown && state.view === 'play' && state.caseData?.play?.opening !== undefined) return 'opening';
   if (!state.connected && state.latestSample === null) return 'connecting';
   if (state.view === 'play' && state.caseData?.play !== undefined) return 'play';
   return 'clinician';

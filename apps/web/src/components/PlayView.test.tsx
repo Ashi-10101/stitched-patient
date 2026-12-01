@@ -58,7 +58,7 @@ function build(...actions: SessionAction[]): SessionUiState {
 
 function loaded(caseData: CaseData = CASE): SessionAction[] {
   return [
-    { type: 'caseLoaded', caseData, storedView: 'play' },
+    { type: 'caseLoaded', caseData, storedView: 'play', openingDismissed: false },
     { type: 'sessionLoaded', session: SESSION },
     {
       type: 'checkpointsLoaded',
@@ -99,6 +99,7 @@ function stubActions(): SimulationSessionActions {
     loadLineageCheckpoints: vi.fn(async () => 'ok' as const),
     fork: vi.fn(async () => 'ok' as const),
     performExam: vi.fn(),
+    dismissOpening: vi.fn(),
   };
 }
 
@@ -622,7 +623,7 @@ describe('PlayView exam layout (bedside-exam)', () => {
     const onLineage = entry('main', 20, 'finding: on lineage');
     const abandoned = entry('abandoned', 45, 'finding: abandoned branch');
     const state = build(
-      { type: 'caseLoaded', caseData: CASE, storedView: 'play' },
+      { type: 'caseLoaded', caseData: CASE, storedView: 'play', openingDismissed: false },
       { type: 'sessionLoaded', session },
       {
         type: 'checkpointsLoaded',

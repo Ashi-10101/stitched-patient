@@ -207,31 +207,31 @@ TypeScript in `apps/web/` (Next.js, Vitest, fast-check), plus one optional field
     - _Requirements: 14.1, 14.9_
     - Verify: standard.
 
-- [ ] 12. Add the Opening_Scene state
-  - [ ] 12.1 Add `openingShown` to `apps/web/src/lib/sessionState.ts`
+- [x] 12. Add the Opening_Scene state
+  - [x] 12.1 Add `openingShown` to `apps/web/src/lib/sessionState.ts`
     - `caseLoaded` gains `openingDismissed`; new `openingDismissed` action; `viewSelected('clinician')` clears `openingShown`; `sessionScreenMode` gains `'opening'` after `'loading'`.
     - _Requirements: 10.1, 10.7, 10.10_
     - Verify: standard.
-  - [ ] 12.2 Write property test for the opening selection rule
+  - [x] 12.2 Write property test for the opening selection rule
     - **Property 15: Opening_Scene selection rule**
     - **Validates: Requirements 10.1, 10.7, 10.10**
     - Files: `apps/web/src/lib/sessionState.test.ts`, `apps/web/src/test/generators.ts` if new arbitraries are needed.
     - Verify: standard.
-  - [ ] 12.3 Add the opening helpers and actions to `apps/web/src/hooks/useSimulationSession.ts`
+  - [x] 12.3 Add the opening helpers and actions to `apps/web/src/hooks/useSimulationSession.ts`
     - `openingKey`, `readOpeningDismissed`, `markOpeningDismissed`; `caseLoaded` receives the stored flag; `shouldSendDefaultSpeed(..., openingShown)` returns false while shown; `actions.dismissOpening()`; `selectView('clinician')` stores the dismissal while shown. No Playback, Intervention or Fork request while the Opening_Scene is shown.
     - _Requirements: 10.1, 10.6, 10.7, 10.8_
     - Verify: standard.
-  - [ ] 12.4 Write unit tests for the opening helpers
+  - [x] 12.4 Write unit tests for the opening helpers
     - `apps/web/src/hooks/useSimulationSession.test.ts`: key and read/mark helpers with memory and throwing storage; `shouldSendDefaultSpeed` false while shown and true after dismissal; dismissal stored on a Clinician switch.
     - _Requirements: 10.6, 10.7, 10.8_
     - Verify: standard.
 
-- [ ] 13. Add the monitor hooks
-  - [ ] 13.1 Create `apps/web/src/hooks/useReducedMotion.ts` and `apps/web/src/hooks/useBedsideMonitor.ts`
+- [x] 13. Add the monitor hooks
+  - [x] 13.1 Create `apps/web/src/hooks/useReducedMotion.ts` and `apps/web/src/hooks/useBedsideMonitor.ts`
     - `useReducedMotion` (false during server rendering). `useBedsideMonitor(sessionId, state)` holds one Trace_Engine, Audio_Output gate and Sound_Scheduler in refs; effects call `onSample`, `setPlaying`, `reset` and `scheduler.update`; one-shot `click`, `keydown` and `touchend` listeners while `waiting`; the toggle stores the Sound_Setting. Export a pure `soundConditionsFrom(...)` that reads `connected`, `ending`, `avatar.overallStatus` and the latest sample only, and no Variant, side or record. The view does not affect the hook.
     - _Requirements: 2.8, 2.10, 6.3, 6.4, 6.5, 6.6, 6.7, 7.6, 8.5, 11.1_
     - Verify: standard.
-  - [ ] 13.2 Write unit tests for `soundConditionsFrom`
+  - [x] 13.2 Write unit tests for `soundConditionsFrom`
     - `apps/web/src/hooks/useBedsideMonitor.test.ts`: each gate input maps from the state; the result is equal for the `left` and `right` Resolved_Case states.
     - _Requirements: 7.6, 11.1_
     - Verify: standard.

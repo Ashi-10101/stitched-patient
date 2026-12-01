@@ -72,7 +72,7 @@ const SESSION_FORKED: SessionMetadata = {
 };
 
 function loaded(caseData: CaseData = CASE): SessionUiState {
-  return reduce(initialSessionState(), { type: 'caseLoaded', caseData, storedView: null });
+  return reduce(initialSessionState(), { type: 'caseLoaded', caseData, storedView: null, openingDismissed: false });
 }
 
 /** Case loaded and the Session on its first Branch `main`, with its Checkpoints. */

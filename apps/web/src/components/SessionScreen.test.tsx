@@ -38,9 +38,9 @@ function build(...actions: SessionAction[]): SessionUiState {
 }
 
 /** Case and Session loaded with the given stored view; the Vitals_Stream is not open yet. */
-function loadedNotConnected(storedView: 'play' | 'clinician'): SessionAction[] {
+function loadedNotConnected(storedView: 'play' | 'clinician', openingDismissed = true): SessionAction[] {
   return [
-    { type: 'caseLoaded', caseData: CASE, storedView },
+    { type: 'caseLoaded', caseData: CASE, storedView, openingDismissed },
     { type: 'sessionLoaded', session: SESSION },
     {
       type: 'checkpointsLoaded',
@@ -80,6 +80,7 @@ function stubActions(): SimulationSessionActions {
     loadLineageCheckpoints: vi.fn(async () => 'ok' as const),
     fork: vi.fn(async () => 'ok' as const),
     performExam: vi.fn(),
+    dismissOpening: vi.fn(),
   };
 }
 
@@ -239,16 +240,17 @@ describe('sessionScreenMode', () => {
     latestSample: sample(10),
     view: 'play' as const,
     caseData: CASE,
+    openingShown: false,
   };
 
   it('is loading while the case loads', () => {
     expect(sessionScreenMode(initialSessionState())).toBe('loading');
-    expect(sessionScreenMode({ ...base, caseStatus: 'loading', caseData: null })).toBe('loading');
+    expect(sessionScreenMode({ ...base, caseStatus: 'loading', caseData: null, openingShown: false })).toBe('loading');
   });
 
   it('is connecting while not connected and no sample has arrived', () => {
     expect(sessionScreenMode(build(...loadedNotConnected('play')))).toBe('connecting');
-    expect(sessionScreenMode({ ...base, connected: false, latestSample: null })).toBe('connecting');
+    expect(sessionScreenMode({ ...base, connected: false, latestSample: null, openingShown: false })).toBe('connecting');
   });
 
   it('is play for the Play view with a Play_Section', () => {
@@ -258,15 +260,43 @@ describe('sessionScreenMode', () => {
 
   it('is clinician for the Clinician view, a case without a Play_Section, and a failed case', () => {
     expect(sessionScreenMode(build(...live('clinician')))).toBe('clinician');
-    expect(sessionScreenMode({ ...base, view: 'clinician' })).toBe('clinician');
-    expect(sessionScreenMode({ ...base, caseData: noPlay })).toBe('clinician');
+    expect(sessionScreenMode({ ...base, view: 'clinician', openingShown: false })).toBe('clinician');
+    expect(sessionScreenMode({ ...base, caseData: noPlay, openingShown: false })).toBe('clinician');
     expect(sessionScreenMode(build(...FAILED))).toBe('clinician');
   });
 
   it('keeps the view mode when disconnected after a sample', () => {
     expect(sessionScreenMode(build(...DISCONNECTED_AFTER_SAMPLE('play')))).toBe('play');
     expect(sessionScreenMode(build(...DISCONNECTED_AFTER_SAMPLE('clinician')))).toBe('clinician');
-    expect(sessionScreenMode({ ...base, connected: false })).toBe('play');
+    expect(sessionScreenMode({ ...base, connected: false, openingShown: false })).toBe('play');
+  });
+
+  it('is opening for Play view with an undismissed opening, even while connecting', () => {
+    // Not connected, no sample, openingShown true → 'opening'
+    expect(sessionScreenMode(build(...loadedNotConnected('play', false)))).toBe('opening');
+    expect(sessionScreenMode({ ...base, connected: false, latestSample: null, openingShown: true })).toBe('opening');
+    
+    // Connected with sample, but openingShown true → 'opening'
+    expect(sessionScreenMode({ ...base, openingShown: true })).toBe('opening');
+  });
+
+  it('is never opening for Clinician view, regardless of openingShown', () => {
+    expect(sessionScreenMode(build(...loadedNotConnected('clinician', false)))).toBe('connecting');
+    expect(sessionScreenMode({ ...base, view: 'clinician', connected: false, latestSample: null, openingShown: true })).toBe('connecting');
+    expect(sessionScreenMode({ ...base, view: 'clinician', openingShown: true })).toBe('clinician');
+  });
+
+  it('shows the main mode after openingShown becomes true', () => {
+    // Start with opening shown (openingDismissed: false in caseLoaded)
+    const withOpening = build(...loadedNotConnected('play', false));
+    expect(sessionScreenMode(withOpening)).toBe('opening');
+    
+    // After opening dismissed (openingShown becomes false), connecting state shows
+    withOpening.openingShown = false;
+    expect(sessionScreenMode(withOpening)).toBe('connecting');
+    
+    // After opening dismissed, play shows when connected
+    expect(sessionScreenMode({ ...base, openingShown: false })).toBe('play');
   });
 });
 

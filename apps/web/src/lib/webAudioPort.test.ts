@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect, vi } from 'vitest';
-import { createAudioOutput, webAudioPort, type AudioContextLike } from './webAudioPort';
+import { createAudioOutput, webAudioPort, type AudioContextLike, type AudioOutputStatus } from './webAudioPort';
 
 // Unit tests
 describe('webAudioPort unit tests', () => {
@@ -140,6 +140,134 @@ describe('webAudioPort unit tests', () => {
 
       output.setOn(false);
       expect(output.status).toBe('off');
+    });
+
+    it('should fire onStatusChange on setOn, activate, resume resolve and reject', async () => {
+      // Track all status changes
+      const statusLog: AudioOutputStatus[] = [];
+      const onStatusChange = (status: AudioOutputStatus) => {
+        statusLog.push(status);
+      };
+
+      // Test 1: setOn(true) transitions from 'off' to 'waiting' (context doesn't exist yet)
+      let resumeResolve1: (() => void) | null = null;
+      const resumePromise1 = new Promise<void>((resolve) => {
+        resumeResolve1 = resolve;
+      });
+      const mockCtx1: AudioContextLike = {
+        currentTime: 0,
+        state: 'suspended',
+        resume: () => resumePromise1,
+        createOscillator: () => ({} as any),
+        createGain: () => ({} as any),
+        destination: {} as any,
+      };
+
+      const output1 = createAudioOutput(() => mockCtx1, onStatusChange);
+      output1.setOn(true);
+      expect(statusLog).toEqual(['waiting']);
+
+      // Test 2: setOn(false) transitions to 'off'
+      output1.setOn(false);
+      expect(statusLog).toEqual(['waiting', 'off']);
+
+      // Test 3: activate() calls resume and stays in 'waiting' (no status change if already waiting)
+      // But if we start fresh, activate() should trigger 'waiting' when it calls resume
+      statusLog.length = 0;
+      let resumeResolve2: (() => void) | null = null;
+      const resumePromise2 = new Promise<void>((resolve) => {
+        resumeResolve2 = resolve;
+      });
+      const mockCtx2: AudioContextLike = {
+        currentTime: 0,
+        state: 'suspended',
+        resume: () => resumePromise2,
+        createOscillator: () => ({} as any),
+        createGain: () => ({} as any),
+        destination: {} as any,
+      };
+
+      const output2 = createAudioOutput(() => mockCtx2, onStatusChange);
+      output2.setOn(true);
+      expect(statusLog).toEqual(['waiting']);
+
+      // activate() creates the context and calls resume(), but status is already 'waiting'
+      // so no new status change is emitted (setStatus checks if status !== newStatus)
+      const beforeActivate = statusLog.length;
+      output2.activate();
+      // Status might not change because it's already 'waiting'
+      // But let's verify that resume resolve works
+      
+      // Test 4: resume resolve transitions to 'running'
+      resumeResolve2!();
+      await resumePromise2;
+      await new Promise(resolve => setTimeout(resolve, 10));
+      expect(statusLog[statusLog.length - 1]).toBe('running');
+
+      // Test 5: resume reject transitions to 'unavailable'
+      statusLog.length = 0;
+      let resumeReject: ((err: Error) => void) | null = null;
+      const resumePromise3 = new Promise<void>((_, reject) => {
+        resumeReject = reject;
+      });
+      const mockCtx3: AudioContextLike = {
+        currentTime: 0,
+        state: 'suspended',
+        resume: () => resumePromise3,
+        createOscillator: () => ({} as any),
+        createGain: () => ({} as any),
+        destination: {} as any,
+      };
+
+      const output3 = createAudioOutput(() => mockCtx3, onStatusChange);
+      output3.setOn(true);
+      expect(statusLog).toEqual(['waiting']);
+
+      output3.activate();
+      
+      resumeReject!(new Error('Resume failed'));
+      await resumePromise3.catch(() => {}); // Suppress unhandled rejection
+      await new Promise(resolve => setTimeout(resolve, 10));
+      expect(statusLog[statusLog.length - 1]).toBe('unavailable');
+    });
+
+    it('should not set running if setOn(false) is called while resume() is pending', async () => {
+      let resumeResolve: (() => void) | null = null;
+      const resumePromise = new Promise<void>((resolve) => {
+        resumeResolve = resolve;
+      });
+
+      const statusLog: AudioOutputStatus[] = [];
+      const mockCtx: AudioContextLike = {
+        currentTime: 0,
+        state: 'suspended',
+        resume: () => resumePromise,
+        createOscillator: () => ({} as any),
+        createGain: () => ({} as any),
+        destination: {} as any,
+      };
+
+      const output = createAudioOutput(() => mockCtx, (status) => {
+        statusLog.push(status);
+      });
+      
+      output.setOn(true);
+      expect(statusLog).toEqual(['waiting']);
+
+      output.activate();
+      
+      // Call setOn(false) while resume() is pending
+      output.setOn(false);
+      expect(statusLog).toEqual(['waiting', 'off']);
+      
+      // Now resolve the resume promise
+      resumeResolve!();
+      await resumePromise;
+      await new Promise(resolve => setTimeout(resolve, 10));
+      
+      // Status should still be 'off', not 'running'
+      expect(output.status).toBe('off');
+      expect(statusLog).toEqual(['waiting', 'off']);
     });
   });
 

@@ -59,7 +59,7 @@ function build(...actions: SessionAction[]): SessionUiState {
 }
 
 const LOADED: SessionAction[] = [
-  { type: 'caseLoaded', caseData: CASE, storedView: 'clinician' },
+  { type: 'caseLoaded', caseData: CASE, storedView: 'clinician', openingDismissed: false },
   { type: 'sessionLoaded', session: SESSION },
   {
     type: 'checkpointsLoaded',
@@ -78,6 +78,7 @@ function stubActions(): SimulationSessionActions {
     loadLineageCheckpoints: vi.fn(async () => 'ok' as const),
     fork: vi.fn(async () => 'ok' as const),
     performExam: vi.fn(),
+    dismissOpening: vi.fn(),
   };
 }
 
@@ -222,7 +223,7 @@ describe('ClinicianView', () => {
     delete caseData.alarms.tidalVolume;
     const html = render(
       build(
-        { type: 'caseLoaded', caseData, storedView: 'clinician' },
+        { type: 'caseLoaded', caseData, storedView: 'clinician', openingDismissed: false },
         ...LOADED.slice(1),
         { type: 'sampleReceived', sample: sample(10, { etco2: etco2, tidal_volume: tidalVolume }) },
       ),
@@ -263,7 +264,7 @@ describe('ClinicianView without the bedside exam (bedside-exam decision 9, 12.6)
   it.each(VARIANTS)(
     'shows no Exam_Button, no Findings_List and no Side_Reveal_Text for the %s Resolved_Case',
     (_id, caseData, requiredId) => {
-      const base: SessionAction[] = [{ type: 'caseLoaded', caseData, storedView: 'clinician' }, ...LOADED.slice(1)];
+      const base: SessionAction[] = [{ type: 'caseLoaded', caseData, storedView: 'clinician', openingDismissed: false }, ...LOADED.slice(1)];
       const none = build(...base, { type: 'sampleReceived', sample: sample(10) });
       const limit = caseData.play!.endings.lost.timeLimitSeconds as number;
       const lost = build(...base, { type: 'sampleReceived', sample: sample(limit) });
@@ -425,7 +426,7 @@ describe('ClinicianView without patient speech (patient-speech 7.8, 12.6)', () =
     text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;');
 
   const loadedWith = (caseData: CaseData): SessionAction[] => [
-    { type: 'caseLoaded', caseData, storedView: 'clinician' },
+    { type: 'caseLoaded', caseData, storedView: 'clinician', openingDismissed: false },
     ...LOADED.slice(1),
   ];
 

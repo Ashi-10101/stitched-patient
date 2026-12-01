@@ -412,6 +412,142 @@
         "chatSessionId": "sess_80940dba-bfb2-48c8-9333-996ce179652e",
         "timestamp": 1796148231752
       }
+    ],
+    "12.1 Add `openingShown` to `apps/web/src/lib/sessionState.ts`": [
+      {
+        "executionId": "e6e23f5d-cb6b-4409-9210-53b0286ad9d8",
+        "chatSessionId": "sess_80940dba-bfb2-48c8-9333-996ce179652e",
+        "timestamp": 1796148315466
+      },
+      {
+        "executionId": "bcbf15a3-1aa2-4f77-bc06-333fe1e155e8",
+        "chatSessionId": "sess_80940dba-bfb2-48c8-9333-996ce179652e",
+        "timestamp": 1796148862418
+      },
+      {
+        "executionId": "bcbf15a3-1aa2-4f77-bc06-333fe1e155e8",
+        "chatSessionId": "sess_80940dba-bfb2-48c8-9333-996ce179652e",
+        "timestamp": 1796148866606
+      },
+      {
+        "executionId": "bcbf15a3-1aa2-4f77-bc06-333fe1e155e8",
+        "chatSessionId": "sess_80940dba-bfb2-48c8-9333-996ce179652e",
+        "timestamp": 1796150078138
+      },
+      {
+        "executionId": "473ec04a-9950-4e1d-ac12-04788c9d2f13",
+        "chatSessionId": "sess_f8c3150c-3010-495d-ae0f-9a3d90df4ce2",
+        "timestamp": 1796153330670
+      },
+      {
+        "executionId": "473ec04a-9950-4e1d-ac12-04788c9d2f13",
+        "chatSessionId": "sess_f8c3150c-3010-495d-ae0f-9a3d90df4ce2",
+        "timestamp": 1796153870370
+      }
+    ],
+    "12.2 Write property test for the opening selection rule": [
+      {
+        "executionId": "bcbf15a3-1aa2-4f77-bc06-333fe1e155e8",
+        "chatSessionId": "sess_80940dba-bfb2-48c8-9333-996ce179652e",
+        "timestamp": 1796150082352
+      },
+      {
+        "executionId": "bcbf15a3-1aa2-4f77-bc06-333fe1e155e8",
+        "chatSessionId": "sess_80940dba-bfb2-48c8-9333-996ce179652e",
+        "timestamp": 1796150852677
+      },
+      {
+        "executionId": "bcbf15a3-1aa2-4f77-bc06-333fe1e155e8",
+        "chatSessionId": "sess_80940dba-bfb2-48c8-9333-996ce179652e",
+        "timestamp": 1796150856612
+      },
+      {
+        "executionId": "77bad69f-ce87-4427-bfcd-dab59dd7ab82",
+        "chatSessionId": "sess_f8c3150c-3010-495d-ae0f-9a3d90df4ce2",
+        "timestamp": 1796151244896
+      },
+      {
+        "executionId": "77bad69f-ce87-4427-bfcd-dab59dd7ab82",
+        "chatSessionId": "sess_f8c3150c-3010-495d-ae0f-9a3d90df4ce2",
+        "timestamp": 1796151507955
+      },
+      {
+        "executionId": "473ec04a-9950-4e1d-ac12-04788c9d2f13",
+        "chatSessionId": "sess_f8c3150c-3010-495d-ae0f-9a3d90df4ce2",
+        "timestamp": 1796153182453
+      },
+      {
+        "executionId": "473ec04a-9950-4e1d-ac12-04788c9d2f13",
+        "chatSessionId": "sess_f8c3150c-3010-495d-ae0f-9a3d90df4ce2",
+        "timestamp": 1796153326405
+      }
+    ],
+    "12.3 Add the opening helpers and actions to `apps/web/src/hooks/useSimulationSession.ts`": [
+      {
+        "executionId": "6212a736-41e1-482b-80c4-b00ad510bcaf",
+        "chatSessionId": "sess_f8c3150c-3010-495d-ae0f-9a3d90df4ce2",
+        "timestamp": 1796151136844
+      }
+    ],
+    "12.4 Write unit tests for the opening helpers": [
+      {
+        "executionId": "77bad69f-ce87-4427-bfcd-dab59dd7ab82",
+        "chatSessionId": "sess_f8c3150c-3010-495d-ae0f-9a3d90df4ce2",
+        "timestamp": 1796151511922
+      },
+      {
+        "executionId": "77bad69f-ce87-4427-bfcd-dab59dd7ab82",
+        "chatSessionId": "sess_f8c3150c-3010-495d-ae0f-9a3d90df4ce2",
+        "timestamp": 1796152164249
+      }
+    ],
+    "12. Add the Opening_Scene state": [
+      {
+        "executionId": "77bad69f-ce87-4427-bfcd-dab59dd7ab82",
+        "chatSessionId": "sess_f8c3150c-3010-495d-ae0f-9a3d90df4ce2",
+        "timestamp": 1796152164287
+      }
+    ],
+    "13.1 Create `apps/web/src/hooks/useReducedMotion.ts` and `apps/web/src/hooks/useBedsideMonitor.ts`": [
+      {
+        "executionId": "77bad69f-ce87-4427-bfcd-dab59dd7ab82",
+        "chatSessionId": "sess_f8c3150c-3010-495d-ae0f-9a3d90df4ce2",
+        "timestamp": 1796152168604
+      },
+      {
+        "executionId": "77bad69f-ce87-4427-bfcd-dab59dd7ab82",
+        "chatSessionId": "sess_f8c3150c-3010-495d-ae0f-9a3d90df4ce2",
+        "timestamp": 1796152376742
+      },
+      {
+        "executionId": "473ec04a-9950-4e1d-ac12-04788c9d2f13",
+        "chatSessionId": "sess_f8c3150c-3010-495d-ae0f-9a3d90df4ce2",
+        "timestamp": 1796153875016
+      },
+      {
+        "executionId": "473ec04a-9950-4e1d-ac12-04788c9d2f13",
+        "chatSessionId": "sess_f8c3150c-3010-495d-ae0f-9a3d90df4ce2",
+        "timestamp": 1796154422145
+      }
+    ],
+    "13.2 Write unit tests for `soundConditionsFrom`": [
+      {
+        "executionId": "77bad69f-ce87-4427-bfcd-dab59dd7ab82",
+        "chatSessionId": "sess_f8c3150c-3010-495d-ae0f-9a3d90df4ce2",
+        "timestamp": 1796152380620
+      },
+      {
+        "executionId": "77bad69f-ce87-4427-bfcd-dab59dd7ab82",
+        "chatSessionId": "sess_f8c3150c-3010-495d-ae0f-9a3d90df4ce2",
+        "timestamp": 1796152778477
+      }
+    ],
+    "13. Add the monitor hooks": [
+      {
+        "executionId": "77bad69f-ce87-4427-bfcd-dab59dd7ab82",
+        "chatSessionId": "sess_f8c3150c-3010-495d-ae0f-9a3d90df4ce2",
+        "timestamp": 1796152778511
+      }
     ]
   }
 }

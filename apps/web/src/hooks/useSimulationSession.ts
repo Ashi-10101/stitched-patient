@@ -51,6 +51,11 @@ export function viewKey(sessionId: string): string {
   return `stitched-patient:view:${sessionId}`;
 }
 
+/** sessionStorage key for the opening dismissal flag of a session. */
+export function openingKey(sessionId: string): string {
+  return `stitched-patient:opening-dismissed:${sessionId}`;
+}
+
 /** sessionStorage key marking that the default 2x request was sent for a session. */
 export function defaultSpeedKey(sessionId: string): string {
   return `stitched-patient:default-speed-sent:${sessionId}`;
@@ -91,8 +96,9 @@ export function shouldSendDefaultSpeed(
   sessionId: string,
   view: View,
   caseStatus: CaseStatus,
+  openingShown = false,
 ): boolean {
-  if (view !== 'play' || caseStatus !== 'loaded') {
+  if (view !== 'play' || caseStatus !== 'loaded' || openingShown) {
     return false;
   }
   try {
@@ -127,6 +133,39 @@ export function readStoredView(storage: Pick<Storage, 'getItem'>, sessionId: str
     return value === 'play' || value === 'clinician' ? value : null;
   } catch {
     return null;
+  }
+}
+
+/** Reads the opening dismissal flag for this session; false when missing or unreadable. */
+export function readOpeningDismissed(storage: Pick<Storage, 'getItem'>, sessionId: string): boolean {
+  try {
+    return storage.getItem(openingKey(sessionId)) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** Marks the Opening_Scene as dismissed for this session. */
+export function markOpeningDismissed(storage: Pick<Storage, 'setItem'>, sessionId: string): void {
+  try {
+    storage.setItem(openingKey(sessionId), '1');
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * Stores the opening dismissal on a clinician view switch while openingShown is true (10.7).
+ * Does nothing on play view switch, when openingShown is false, or when storage throws.
+ */
+export function storeOpeningDismissalOnViewSelect(
+  storage: Pick<Storage, 'setItem'>,
+  sessionId: string,
+  next: View,
+  openingShown: boolean,
+): void {
+  if (next === 'clinician' && openingShown) {
+    markOpeningDismissed(storage, sessionId);
   }
 }
 
@@ -195,6 +234,8 @@ export interface SimulationSessionActions {
   fork(checkpointId: string, forkTime: number): Promise<Outcome>;
   /** Records a bedside exam on the current Branch; no network, ignored while a fork is pending (6.4, 6.9). */
   performExam(actionId: string, side: Side | null): void;
+  /** Dismisses the Opening_Scene and stores the dismissal for this tab; no network (10.6). */
+  dismissOpening(): void;
 }
 
 export interface SimulationSessionNotices {
@@ -388,7 +429,8 @@ export function useSimulationSession(sessionId: string): SimulationSession {
         if (!active) return;
         const storage = tabStorage();
         const storedView = storage === null ? null : readStoredView(storage, sessionId);
-        dispatch({ type: 'caseLoaded', caseData, storedView });
+        const openingDismissed = storage === null ? false : readOpeningDismissed(storage, sessionId);
+        dispatch({ type: 'caseLoaded', caseData, storedView, openingDismissed });
       },
       (err: unknown) => {
         if (!active) return;
@@ -494,9 +536,10 @@ export function useSimulationSession(sessionId: string): SimulationSession {
   // switch resends it.
   const view = state.view;
   const caseStatus = state.caseStatus;
+  const openingShown = state.openingShown;
   useEffect(() => {
     const storage = tabStorage();
-    if (storage === null || !shouldSendDefaultSpeed(storage, sessionId, view, caseStatus)) return;
+    if (storage === null || !shouldSendDefaultSpeed(storage, sessionId, view, caseStatus, openingShown)) return;
     markDefaultSpeedSent(storage, sessionId);
     const sid = sessionId;
     api.controlPlayback(sid, undefined, '2x', { timeoutMs: PLAYBACK_TIMEOUT_MS }).then(
@@ -507,7 +550,7 @@ export function useSimulationSession(sessionId: string): SimulationSession {
         console.error('Failed to set default speed:', err);
       },
     );
-  }, [view, caseStatus, sessionId, isCurrent]);
+  }, [view, caseStatus, openingShown, sessionId, isCurrent]);
 
   // Branch panel refresh on view switch to 'clinician' (Requirement 12.2).
   // Also fires on page open into the Clinician_View.
@@ -538,8 +581,12 @@ export function useSimulationSession(sessionId: string): SimulationSession {
     (next: View) => {
       // The reducer ignores Play without a Play_Section; store only what applies.
       if (next === 'play' && stateRef.current.caseData?.play === undefined) return;
-      dispatch({ type: 'viewSelected', view: next });
       const storage = tabStorage();
+      // Switching to clinician while openingShown stores the dismissal (10.7).
+      if (storage !== null) {
+        storeOpeningDismissalOnViewSelect(storage, sessionId, next, stateRef.current.openingShown);
+      }
+      dispatch({ type: 'viewSelected', view: next });
       if (storage !== null) persistViewSelection(storage, sessionId, next);
     },
     [sessionId],
@@ -547,6 +594,7 @@ export function useSimulationSession(sessionId: string): SimulationSession {
 
   const setPlaying = useCallback(
     async (playing: boolean) => {
+      if (stateRef.current.openingShown) return; // No playback while Opening_Scene shown (10.8)
       const sid = sessionId;
       try {
         await api.controlPlayback(sid, playing, undefined, { timeoutMs: PLAYBACK_TIMEOUT_MS });
@@ -560,6 +608,7 @@ export function useSimulationSession(sessionId: string): SimulationSession {
 
   const setSpeed = useCallback(
     async (speed: PlaybackSpeed) => {
+      if (stateRef.current.openingShown) return; // No playback while Opening_Scene shown (10.8)
       const sid = sessionId;
       try {
         await api.controlPlayback(sid, undefined, speed, { timeoutMs: PLAYBACK_TIMEOUT_MS });
@@ -573,6 +622,7 @@ export function useSimulationSession(sessionId: string): SimulationSession {
 
   const applyIntervention = useCallback(
     async (id: string): Promise<Outcome> => {
+      if (stateRef.current.openingShown) return 'error'; // No intervention while Opening_Scene shown (10.8)
       const sid = sessionId;
       const atCall = stateRef.current;
       if (pendingRef.current) return 'error';
@@ -623,6 +673,7 @@ export function useSimulationSession(sessionId: string): SimulationSession {
 
   const fork = useCallback(
     async (checkpointId: string, forkTime: number): Promise<Outcome> => {
+      if (stateRef.current.openingShown) return 'error'; // No fork while Opening_Scene shown (10.8)
       const sid = sessionId;
       if (pendingRef.current || !Number.isFinite(forkTime)) return 'error';
       if (stateRef.current.session === null) return 'error';
@@ -677,6 +728,12 @@ export function useSimulationSession(sessionId: string): SimulationSession {
     dispatch({ type: 'examPerformed', actionId, side, wallClockTime: new Date().toISOString() });
   }, []);
 
+  const dismissOpening = useCallback(() => {
+    const storage = tabStorage();
+    if (storage !== null) markOpeningDismissed(storage, sessionId);
+    dispatch({ type: 'openingDismissed' });
+  }, [sessionId]);
+
   const activeInterventions = useMemo(
     () => selectActiveInterventions(state.interventionRecord, state.lineage),
     [state.interventionRecord, state.lineage],
@@ -699,8 +756,9 @@ export function useSimulationSession(sessionId: string): SimulationSession {
       loadLineageCheckpoints,
       fork,
       performExam,
+      dismissOpening,
     }),
-    [selectView, setPlaying, setSpeed, applyIntervention, revealHint, loadLineageCheckpoints, fork, performExam],
+    [selectView, setPlaying, setSpeed, applyIntervention, revealHint, loadLineageCheckpoints, fork, performExam, dismissOpening],
   );
 
   const notices = useMemo<SimulationSessionNotices>(

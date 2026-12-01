@@ -84,10 +84,16 @@ export interface SessionUiState {
   playing: boolean;
   speed: PlaybackSpeed;
   view: View;
+  /**
+   * True after caseLoaded exactly when the computed view is 'play', the case has
+   * `play.opening`, and the stored dismissal flag is false. `openingDismissed`
+   * and `viewSelected('clinician')` clear it and nothing sets it back (10.1, 10.7, 10.10).
+   */
+  openingShown: boolean;
 }
 
 export type SessionAction =
-  | { type: 'caseLoaded'; caseData: CaseData; storedView: View | null }
+  | { type: 'caseLoaded'; caseData: CaseData; storedView: View | null; openingDismissed: boolean }
   | { type: 'caseFailed'; message: string }
   | { type: 'sessionLoaded'; session: SessionMetadata }
   | { type: 'checkpointsLoaded'; byBranch: Record<string, CheckpointMetadata[]> }
@@ -101,7 +107,8 @@ export type SessionAction =
   | { type: 'viewSelected'; view: View }
   | { type: 'playbackChanged'; playing?: boolean; speed?: PlaybackSpeed }
   | { type: 'examRecordRestored'; record: ExamRecordEntry[] }
-  | { type: 'examPerformed'; actionId: string; side: Side | null; wallClockTime: string };
+  | { type: 'examPerformed'; actionId: string; side: Side | null; wallClockTime: string }
+  | { type: 'openingDismissed' };
 
 /** Avatar shown before the first sample: the mapper's defaults with no bands. */
 function defaultAvatar(): AvatarParameters {
@@ -151,6 +158,7 @@ export function initialSessionState(): SessionUiState {
     playing: false,
     speed: '1x',
     view: 'play',
+    openingShown: false,
   };
 }
 
@@ -443,10 +451,13 @@ function onSample(state: SessionUiState, sample: VitalSigns): SessionUiState {
 export function sessionReducer(state: SessionUiState, action: SessionAction): SessionUiState {
   switch (action.type) {
     case 'caseLoaded': {
-      const { caseData, storedView } = action;
+      const { caseData, storedView, openingDismissed } = action;
       const hasPlay = caseData.play !== undefined;
       const view: View = hasPlay ? (storedView ?? 'play') : 'clinician';
       const endingCtx = buildEndingContext(caseData);
+      // openingShown is true after caseLoaded exactly when the computed view is 'play',
+      // the case has play.opening, and the stored dismissal flag is false (10.1, 10.7, 10.10).
+      const openingShown = view === 'play' && caseData.play?.opening !== undefined && !openingDismissed;
       return withRescueGate({
         ...state,
         caseStatus: 'loaded',
@@ -458,6 +469,7 @@ export function sessionReducer(state: SessionUiState, action: SessionAction): Se
         speech: null,
         speechLastTime: null,
         view,
+        openingShown,
       });
     }
 
@@ -518,7 +530,12 @@ export function sessionReducer(state: SessionUiState, action: SessionAction): Se
     case 'viewSelected': {
       // Play is unavailable without a loaded Play_Section (1.2, 1.11).
       if (action.view === 'play' && state.caseData?.play === undefined) return state;
-      return action.view === state.view ? state : { ...state, view: action.view };
+      if (action.view === state.view) return state;
+      // Switching to clinician clears openingShown (10.7).
+      const openingShown = action.view === 'clinician' ? false : state.openingShown;
+      return openingShown === state.openingShown
+        ? { ...state, view: action.view }
+        : { ...state, view: action.view, openingShown };
     }
 
     case 'playbackChanged': {
@@ -548,6 +565,9 @@ export function sessionReducer(state: SessionUiState, action: SessionAction): Se
 
     case 'hintRevealed':
       return onHint(state, action.wallClockTime);
+
+    case 'openingDismissed':
+      return state.openingShown ? { ...state, openingShown: false } : state;
 
     default: {
       const unreachable: never = action;

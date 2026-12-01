@@ -77,6 +77,7 @@ function stubActions(): SimulationSessionActions {
     loadLineageCheckpoints: vi.fn(async () => 'ok' as const),
     fork: vi.fn(async () => 'ok' as const),
     performExam: vi.fn(),
+    dismissOpening: vi.fn(),
   };
 }
 
@@ -206,7 +207,7 @@ interface Run {
 
 function startRun(caseData: CaseData, variantId: string): Run {
   const setup: SessionAction[] = [
-    { type: 'caseLoaded', caseData, storedView: 'play' },
+    { type: 'caseLoaded', caseData, storedView: 'play', openingDismissed: false },
     { type: 'sessionLoaded', session: session(variantId) },
     {
       type: 'checkpointsLoaded',
