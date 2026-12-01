@@ -798,6 +798,27 @@ export const arbInvalidRate: fc.Arbitrary<number> = fc.oneof(
   fc.constant(Number.NEGATIVE_INFINITY),
 );
 
+/** Trace segment with independent cardiac and respiratory phases. */
+export const arbTraceSegment = fc.record({
+  startClockS: fc.double({ min: 0, max: 1000, noNaN: true }),
+  heartRate: fc.oneof(
+    fc.double({ min: 0.1, max: 200, noNaN: true }),
+    fc.constant(0),
+    fc.constant(NaN)
+  ),
+  respiratoryRate: fc.oneof(
+    fc.double({ min: 0.1, max: 60, noNaN: true }),
+    fc.constant(0),
+    fc.constant(NaN)
+  ),
+  etco2Displayed: fc.oneof(
+    fc.double({ min: 0, max: 100, noNaN: true }),
+    fc.constant(null)
+  ),
+  cardiacPhase0: fc.double({ min: 0, max: 1, noNaN: true }),
+  respiratoryPhase0: fc.double({ min: 0, max: 1, noNaN: true }),
+});
+
 /** `core` with an optional passing fragment before and after it. */
 function withPassingAffixes(core: fc.Arbitrary<string>): fc.Arbitrary<string> {
   return fc

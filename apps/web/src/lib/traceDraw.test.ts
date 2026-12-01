@@ -5,6 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import * as fc from 'fast-check';
 import { PBT_PARAMS } from '@/test/pbt';
+import { arbTraceSegment } from '@/test/generators';
 import type { TraceDrawContext, TraceLayout } from './traceDraw';
 import { traceValueAt, drawTraces, shouldRedraw, shouldAnimate } from './traceDraw';
 import type { TraceSegment, TraceFrame, TraceEngine } from './traceEngine';
@@ -14,33 +15,17 @@ import { phaseAdvance, ecgShape, plethShape, capnoShape, traceBaseline } from '.
 // Validates: Requirements 3.4, 3.5
 describe('traceDraw property tests', () => {
   it('Property 6: Gaps only for missing values, baselines at rate zero', () => {
-    const arbSegment = fc.record({
-      startClockS: fc.double({ min: 0, max: 1000, noNaN: true }),
-      heartRate: fc.oneof(
-        fc.double({ min: 0.1, max: 200, noNaN: true }),
-        fc.constant(0),
-        fc.constant(NaN)
-      ),
-      respiratoryRate: fc.oneof(
-        fc.double({ min: 0.1, max: 60, noNaN: true }),
-        fc.constant(0),
-        fc.constant(NaN)
-      ),
-      etco2Displayed: fc.oneof(
-        fc.double({ min: 0, max: 100, noNaN: true }),
-        fc.constant(null)
-      ),
-      cardiacPhase0: fc.double({ min: 0, max: 1, noNaN: true }),
-      respiratoryPhase0: fc.double({ min: 0, max: 1, noNaN: true }),
-    });
-
     const arbSegments = fc
-      .array(arbSegment, { minLength: 1, maxLength: 10 })
+      .array(arbTraceSegment, { minLength: 1, maxLength: 10 })
       .map(segs => {
         // Sort by startClockS
         const sorted = [...segs].sort((a, b) => a.startClockS - b.startClockS);
-        // Ensure no duplicates
-        return sorted.filter((seg, i, arr) => i === 0 || seg.startClockS > arr[i - 1].startClockS);
+        // Ensure no duplicates and phases differ
+        return sorted.filter((seg, i, arr) => {
+          if (i > 0 && seg.startClockS <= arr[i - 1].startClockS) return false;
+          // Ensure phases differ to catch bugs where wrong phase is used
+          return Math.abs(seg.cardiacPhase0 - seg.respiratoryPhase0) > 0.01;
+        });
       })
       .filter(segs => segs.length > 0);
 
@@ -114,6 +99,33 @@ describe('traceDraw property tests', () => {
 
 // Unit tests
 describe('traceDraw unit tests', () => {
+  describe('traceValueAt', () => {
+    it('should use cardiacPhase0 for ECG, respiratoryPhase0 for capno', () => {
+      const segments: TraceSegment[] = [
+        {
+          startClockS: 0,
+          heartRate: 60,
+          respiratoryRate: 12,
+          etco2Displayed: 40,
+          cardiacPhase0: 0.3,  // R_PHASE
+          respiratoryPhase0: 0.5, // Different from cardiacPhase0
+        },
+      ];
+
+      // ECG at t=0 should use cardiacPhase0 (0.3), which is at R peak
+      const ecgValue = traceValueAt(segments, 'ecg', 0);
+      expect(ecgValue).not.toBeNull();
+      // R peak should be near 1.0
+      expect(ecgValue!).toBeGreaterThan(0.9);
+
+      // Capno at t=0 should use respiratoryPhase0 (0.5), which is in the plateau
+      const capnoValue = traceValueAt(segments, 'capno', 0);
+      expect(capnoValue).not.toBeNull();
+      // Plateau should be near the scaled maximum
+      expect(capnoValue!).toBeGreaterThan(0.5);
+    });
+  });
+
   describe('drawTraces', () => {
     it('should not stroke for a null frame', () => {
       const calls: string[] = [];

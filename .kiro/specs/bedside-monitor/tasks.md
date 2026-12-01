@@ -98,43 +98,43 @@ TypeScript in `apps/web/` (Next.js, Vitest, fast-check), plus one optional field
     - `apps/web/src/lib/alarms.ts`: one `ALARM_PALETTE`; `getAlarmColor` and `getAlarmBgColor` return exactly today's strings; new `getAlarmBorderColor`.
     - _Requirements: 3.7, 4.6, 5.4, 13.3_
     - Verify: standard.
-  - [ ] 6.2 Write unit tests for the theme, texts and palette
+  - [x] 6.2 Write unit tests for the theme, texts and palette
     - `apps/web/src/lib/monitorTheme.test.ts`: contrast ≥ 4.5 for every Trace_Colour on `MONITOR_BG`; no Trace_Colour equals the warning or critical hex; `getAlarmColor` and `getAlarmBgColor` unchanged for every state; `getAlarmBorderColor` per state.
     - `apps/web/src/lib/monitorText.test.ts`: `WAVEFORM_NOTE_TEXT` has no digit, Side_Word or Diagnosis_Term; every exported constant has a `TODO(author)` comment (source-text check).
     - _Requirements: 3.7, 4.6, 13.3_
     - Verify: standard.
 
 - [x] 7. Implement the trace drawing function
-  - [ ] 7.1 Create `apps/web/src/lib/traceDraw.ts`
+  - [x] 7.1 Create `apps/web/src/lib/traceDraw.ts`
     - `TraceDrawContext`, `TraceRowLayout`, `TraceLayout`, `traceValueAt`, `drawTraces` (sweep and strip modes, gaps with `moveTo`, clear-only for a `null` frame, no `fillText`), `shouldRedraw(prevSeq, frame, mode)`, `shouldAnimate(engine, now, mounted)`, and the Trace_Window constants.
     - _Requirements: 2.7, 2.11, 3.1, 3.2, 3.3, 3.4, 3.5, 5.2_
     - Verify: standard.
-  - [ ] 7.2 Write property test for `traceValueAt`
+  - [x] 7.2 Write property test for `traceValueAt`
     - **Property 6: Gaps only for missing values, baselines at rate zero**
     - **Validates: Requirements 3.4, 3.5**
     - Files: `apps/web/src/lib/traceDraw.test.ts`, `apps/web/src/test/generators.ts` (segment-list arbitraries).
     - Verify: standard.
-  - [ ] 7.3 Write unit tests for the drawing function
+  - [x] 7.3 Write unit tests for the drawing function
     - `apps/web/src/lib/traceDraw.test.ts` with a recording `TraceDrawContext` double: no stroke for a `null` frame; `moveTo` after a gap; flat line at rate 0; one redraw per `sampleSeq` change in strip mode; no `fillText` ever; `shouldAnimate` false when paused, held or unmounted.
     - _Requirements: 2.11, 5.2, 14.7_
     - Verify: standard.
 
-- [ ] 8. Implement the Sound_Setting storage and the Audio_Output gate
-  - [ ] 8.1 Create `apps/web/src/lib/soundSetting.ts`
+- [x] 8. Implement the Sound_Setting storage and the Audio_Output gate
+  - [x] 8.1 Create `apps/web/src/lib/soundSetting.ts`
     - `soundKey`, `readSoundSetting`, `writeSoundSetting`; missing, unreadable or unknown values read as off; writes that throw are skipped silently.
     - _Requirements: 6.2, 6.3_
     - Verify: standard.
-  - [ ] 8.2 Write property test and unit tests for the Sound_Setting
+  - [x] 8.2 Write property test and unit tests for the Sound_Setting
     - **Property 9: Sound_Setting storage round trip**
     - **Validates: Requirements 6.2, 6.3**
     - Unit tests: default off, round trip, throwing storage gives off.
     - Files: `apps/web/src/lib/soundSetting.test.ts`.
     - Verify: standard.
-  - [ ] 8.3 Create `apps/web/src/lib/webAudioPort.ts`
+  - [x] 8.3 Create `apps/web/src/lib/webAudioPort.ts`
     - `createAudioOutput(factory)` with status `off | waiting | running | unavailable`, where only `activate()` creates or resumes a context; `webAudioPort(ctx, clock)` with one oscillator and one gain node per tone and linear `RAMP_MS` ramps.
     - _Requirements: 6.5, 6.6, 6.7, 6.8, 7.9_
     - Verify: standard.
-  - [ ] 8.4 Write unit tests for the Audio_Output gate and the port
+  - [x] 8.4 Write unit tests for the Audio_Output gate and the port
     - `apps/web/src/lib/webAudioPort.test.ts` with a fake `AudioContextLike`: no context outside `activate()`; `waiting` after a restore of on; `unavailable` for a null factory, a throwing constructor and a rejected `resume()`; recorded nodes, start times and ramps.
     - _Requirements: 14.1, 14.6_
     - Verify: standard.
