@@ -91,8 +91,8 @@ TypeScript in `apps/web/` (Next.js, Vitest, fast-check), plus one optional field
     - Files: `apps/web/src/lib/traceEngine.test.ts`, `apps/web/src/test/generators.ts` (sample-sequence arbitraries).
     - Verify: standard.
 
-- [ ] 6. Add the monitor theme, the UI texts and the shared alarm palette
-  - [ ] 6.1 Create the theme and text constants and refactor the alarm colours
+- [x] 6. Add the monitor theme, the UI texts and the shared alarm palette
+  - [x] 6.1 Create the theme and text constants and refactor the alarm colours
     - `apps/web/src/lib/monitorTheme.ts`: `MONITOR_BG`, `TRACE_COLOURS`, `contrastRatio`.
     - `apps/web/src/lib/monitorText.ts`: every new UI text of the design, each with `// TODO(author): bedside-monitor spec draft`.
     - `apps/web/src/lib/alarms.ts`: one `ALARM_PALETTE`; `getAlarmColor` and `getAlarmBgColor` return exactly today's strings; new `getAlarmBorderColor`.
@@ -104,7 +104,7 @@ TypeScript in `apps/web/` (Next.js, Vitest, fast-check), plus one optional field
     - _Requirements: 3.7, 4.6, 13.3_
     - Verify: standard.
 
-- [ ] 7. Implement the trace drawing function
+- [x] 7. Implement the trace drawing function
   - [ ] 7.1 Create `apps/web/src/lib/traceDraw.ts`
     - `TraceDrawContext`, `TraceRowLayout`, `TraceLayout`, `traceValueAt`, `drawTraces` (sweep and strip modes, gaps with `moveTo`, clear-only for a `null` frame, no `fillText`), `shouldRedraw(prevSeq, frame, mode)`, `shouldAnimate(engine, now, mounted)`, and the Trace_Window constants.
     - _Requirements: 2.7, 2.11, 3.1, 3.2, 3.3, 3.4, 3.5, 5.2_

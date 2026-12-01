@@ -37,24 +37,35 @@ export function getAlarmState(value: number, threshold: AlarmThreshold): AlarmSt
   return 'normal';
 }
 
-export function getAlarmColor(state: AlarmState): string {
-  switch (state) {
-    case 'critical':
-      return 'text-red-500';
-    case 'warning':
-      return 'text-yellow-500';
-    case 'normal':
-      return 'text-green-400';
+export const ALARM_PALETTE = {
+  critical: {
+    text: 'text-red-500',
+    bg: 'bg-red-500/20',
+    border: 'border-red-500',
+    hex: '#ef4444'
+  },
+  warning: {
+    text: 'text-yellow-500',
+    bg: 'bg-yellow-500/20',
+    border: 'border-yellow-500',
+    hex: '#eab308'
+  },
+  normal: {
+    text: 'text-green-400',
+    bg: 'bg-gray-800',
+    border: 'border-green-400',
+    hex: '#4ade80'
   }
+} as const;
+
+export function getAlarmColor(state: AlarmState): string {
+  return ALARM_PALETTE[state].text;
 }
 
 export function getAlarmBgColor(state: AlarmState): string {
-  switch (state) {
-    case 'critical':
-      return 'bg-red-500/20';
-    case 'warning':
-      return 'bg-yellow-500/20';
-    case 'normal':
-      return 'bg-gray-800';
-  }
+  return ALARM_PALETTE[state].bg;
+}
+
+export function getAlarmBorderColor(state: AlarmState): string {
+  return ALARM_PALETTE[state].border;
 }
