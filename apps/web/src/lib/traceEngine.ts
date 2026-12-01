@@ -238,9 +238,9 @@ export function createTraceEngine(): TraceEngine {
           firstCrossingTime = segStart + phaseDiff * period;
         }
 
-        // Add all crossings in the window
+        // Add all crossings in the window (fromS, toS] that belong to this segment
         let tCrossing = firstCrossingTime;
-        while (tCrossing <= toS && tCrossing < segEnd) {
+        while (tCrossing <= toS && tCrossing < nextSegStart) {
           if (tCrossing > fromS) {
             crossings.push(tCrossing);
           }

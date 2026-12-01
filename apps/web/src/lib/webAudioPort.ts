@@ -4,6 +4,13 @@
  * Requirements 6.5, 6.6, 6.7, 6.8, 7.9
  */
 
+/** Timer seam for monitor sound; `FakeClock` from `src/test/fakeClock.ts` fits it. */
+export interface MonitorClock {
+  now(): number;
+  setTimeout(fn: () => void, ms: number): unknown;
+  clearTimeout(handle: unknown): void;
+}
+
 export interface AudioContextLike {
   readonly currentTime: number;
   readonly state: 'suspended' | 'running' | 'closed';
@@ -35,10 +42,6 @@ export interface AudioOutput {
   readonly status: AudioOutputStatus;
   activate(): void;
   setOn(on: boolean): void;
-}
-
-export interface EngineClock {
-  now(): number;
 }
 
 const RAMP_MS = 5;
@@ -122,7 +125,7 @@ export function createAudioOutput(
  * Uses one oscillator and one gain node per tone with linear ramps of RAMP_MS.
  * Requirements 6.8, 7.9
  */
-export function webAudioPort(ctx: AudioContextLike, clock: EngineClock): AudioPort {
+export function webAudioPort(ctx: AudioContextLike, clock: Pick<MonitorClock, 'now'>): AudioPort {
   return {
     tone(spec: ToneSpec): ToneHandle {
       const { frequencyHz, startMs, durationMs, gain: targetGain } = spec;

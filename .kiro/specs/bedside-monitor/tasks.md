@@ -139,37 +139,37 @@ TypeScript in `apps/web/` (Next.js, Vitest, fast-check), plus one optional field
     - _Requirements: 14.1, 14.6_
     - Verify: standard.
 
-- [ ] 9. Implement the Sound_Scheduler
-  - [ ] 9.1 Create `apps/web/src/lib/soundScheduler.ts`
+- [x] 9. Implement the Sound_Scheduler
+  - [x] 9.1 Create `apps/web/src/lib/soundScheduler.ts`
     - `ToneSpec`, `ToneHandle`, `AudioPort`, `SoundConditions`, `soundAllowed`, `beepPitch`, `WARNING_PATTERN`, `CRITICAL_PATTERN`, `createSoundScheduler` (50 ms tick, 100 ms look-ahead capped at the stall horizon, `MIN_BEEP_GAP_MS`, cancel on sample arrival and on any gate change, separate beep and alarm handles), and the gain, ramp and pitch constants with `TODO(author)` comments naming open questions 3 and 4. Comments describe the patterns as illustrative sounds, not IEC 60601-1-8 signals.
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9, 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 11.1_
     - Verify: standard.
-  - [ ] 9.2 Write property test for Beep_Pitch
+  - [x] 9.2 Write property test for Beep_Pitch
     - **Property 10: Beep_Pitch is monotone and bounded**
     - **Validates: Requirements 7.3**
     - Files: `apps/web/src/lib/soundScheduler.test.ts`.
     - Verify: standard.
-  - [ ] 9.3 Write property test for the gate, gap and gain
+  - [x] 9.3 Write property test for the gate, gap and gain
     - **Property 11: Scheduler tones respect the gate, the gap and the gain**
     - **Validates: Requirements 7.5, 7.6, 7.9**
     - Files: `apps/web/src/lib/soundScheduler.test.ts`, `apps/web/src/test/generators.ts` (condition and clock-step arbitraries).
     - Verify: standard.
-  - [ ] 9.4 Write property test for beeps on R peaks
+  - [x] 9.4 Write property test for beeps on R peaks
     - **Property 12: Beeps fall on the drawn R peaks**
     - **Validates: Requirements 7.1**
     - Files: `apps/web/src/lib/soundScheduler.test.ts`.
     - Verify: standard.
-  - [ ] 9.5 Write property test for sound side symmetry
+  - [x] 9.5 Write property test for sound side symmetry
     - **Property 13: Sound side symmetry**
     - **Validates: Requirements 11.2**
     - Uses `CASE_LEFT` and `CASE_RIGHT`. Files: `apps/web/src/lib/soundScheduler.test.ts`.
     - Verify: standard.
-  - [ ] 9.6 Write FakeClock unit tests for the Sound_Scheduler
+  - [x] 9.6 Write FakeClock unit tests for the Sound_Scheduler
     - `apps/web/src/lib/soundScheduler.test.ts` with FakeClock and a recording Audio_Port: no call while off; one beep per R peak at the same times at 1x, 2x and 4x; no beep while held; pitch from the SpO2 Displayed_Value; stop within 200 ms on pause, disconnect and a `lost` Ending; Warning_Pattern, Critical_Pattern, stop within 1 s at `normal`; beeps during an alarm; the two patterns differ in tone count.
     - _Requirements: 8.3, 14.5_
     - Verify: standard.
 
-- [ ] 10. Checkpoint - Ensure all tests pass
+- [x] 10. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
   - Verify: standard.
 

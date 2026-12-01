@@ -200,6 +200,37 @@ describe('createTraceEngine', () => {
       const crossings = engine.rCrossings(0.5, 3.0);
       expect(crossings).toEqual([1.3, 2.3]);
     });
+
+    it('includes R peak exactly at toS boundary (HR 130, one sample at 0)', () => {
+      const engine = createTraceEngine();
+      
+      const sample: VitalSigns = {
+        simulation_time: 0,
+        heart_rate: 130,
+        respiratory_rate: 16,
+        spo2: 0.98,
+        mean_arterial_pressure: 90,
+        etco2: 38,
+        tidal_volume: 500,
+      };
+
+      engine.onSample(sample, 'branch-1', 1000);
+      engine.setPlaying(true, 1000);
+
+      // At HR 130: period = 60/130 ≈ 0.461538462 s
+      // R_PHASE = 0.3, so first R at 0.3 * period ≈ 0.138461538 s
+      // Second R at first + period
+      const period = 60 / 130;
+      const firstR = R_PHASE * period;
+      const secondR = firstR + period;
+      
+      // The tick at 500 ms queries (0.550, 0.600]
+      // If secondR is exactly at or slightly before 0.6, it should be included
+      const crossings = engine.rCrossings(0.550, secondR);
+      
+      expect(crossings.length).toBe(1);
+      expect(Math.abs(crossings[0] - secondR)).toBeLessThan(1e-9);
+    });
   });
 
   describe('reset', () => {
@@ -580,6 +611,74 @@ describe('Property 6: R crossings are strictly increasing and correctly spaced',
           }
 
           expect(crossings.length).toBe(expectedCount);
+        }
+      ),
+      PBT_PARAMS,
+    );
+  });
+});
+
+// Feature: bedside-monitor, Property 7: Consecutive window crossings concatenate correctly
+// **Validates: Requirements 2.10**
+describe('Property 7: Consecutive window crossings concatenate correctly', () => {
+  it('crossings of consecutive windows (a,b], (b,c] concatenate to (a,c]', () => {
+    fc.assert(
+      fc.property(
+        fc.array(arbSampleWithRates, { minLength: 1, maxLength: 5 }),
+        fc.array(fc.double({ min: 0, max: 10, noNaN: true }), { minLength: 2, maxLength: 5 }),
+        (samples, cutPoints) => {
+          // Sort cut points to get a, b, c, ...
+          const sortedCuts = [...cutPoints].sort((x, y) => x - y);
+          if (sortedCuts.length < 2) return; // Need at least 2 cut points
+
+          const engine = createTraceEngine();
+          const branchId = 'test-branch';
+          
+          let nowMs = 1000;
+          for (const sampleData of samples) {
+            const sample: VitalSigns = {
+              simulation_time: sampleData.simulationTime,
+              heart_rate: sampleData.heartRate,
+              respiratory_rate: sampleData.respiratoryRate,
+              spo2: 0.98,
+              mean_arterial_pressure: 90,
+              etco2: 38,
+              tidal_volume: 500,
+            };
+
+            engine.setPlaying(true, nowMs);
+            engine.onSample(sample, branchId, nowMs);
+            nowMs += 500;
+          }
+
+          // Test all pairs of consecutive windows
+          for (let i = 0; i < sortedCuts.length - 1; i++) {
+            const a = sortedCuts[i];
+            const b = sortedCuts[i + 1];
+            
+            // Get crossings for (a, b]
+            const crossingsAB = engine.rCrossings(a, b);
+            
+            // For each subsequent cut point, test concatenation
+            for (let j = i + 2; j < sortedCuts.length; j++) {
+              const c = sortedCuts[j];
+              
+              // Get crossings for (b, c]
+              const crossingsBC = engine.rCrossings(b, c);
+              
+              // Get crossings for (a, c]
+              const crossingsAC = engine.rCrossings(a, c);
+              
+              // Concatenation should match
+              const concatenated = [...crossingsAB, ...crossingsBC];
+              
+              expect(concatenated.length).toBe(crossingsAC.length);
+              
+              for (let k = 0; k < concatenated.length; k++) {
+                expect(Math.abs(concatenated[k] - crossingsAC[k])).toBeLessThan(1e-9);
+              }
+            }
+          }
         }
       ),
       PBT_PARAMS,

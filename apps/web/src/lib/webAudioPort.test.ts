@@ -3,8 +3,8 @@
  * Feature: bedside-monitor
  */
 
-import { describe, it, expect } from 'vitest';
-import { createAudioOutput, webAudioPort, type AudioContextLike, type EngineClock } from './webAudioPort';
+import { describe, it, expect, vi } from 'vitest';
+import { createAudioOutput, webAudioPort, type AudioContextLike } from './webAudioPort';
 
 // Unit tests
 describe('webAudioPort unit tests', () => {
@@ -22,6 +22,19 @@ describe('webAudioPort unit tests', () => {
 
       output.setOn(true);
       expect(factoryCalled).toBe(false);
+    });
+
+    it('should not create context when sound setting is off', () => {
+      const factorySpy = vi.fn(() => null);
+
+      const output = createAudioOutput(factorySpy);
+      expect(output.status).toBe('off');
+      expect(factorySpy).not.toHaveBeenCalled();
+
+      // activate() without setOn(true) should not call factory
+      output.activate();
+      expect(factorySpy).not.toHaveBeenCalled();
+      expect(output.status).toBe('off');
     });
 
     it('should be waiting after restore of on', () => {
@@ -173,7 +186,7 @@ describe('webAudioPort unit tests', () => {
         destination: {} as any,
       };
 
-      const clock: EngineClock = {
+      const clock: Pick<{ now(): number }, 'now'> = {
         now: () => 10000, // 10 seconds in ms
       };
 
@@ -252,7 +265,7 @@ describe('webAudioPort unit tests', () => {
         destination: {} as any,
       };
 
-      const clock: EngineClock = {
+      const clock: Pick<{ now(): number }, 'now'> = {
         now: () => 10000,
       };
 
@@ -323,7 +336,7 @@ describe('webAudioPort unit tests', () => {
         destination: {} as any,
       };
 
-      const clock: EngineClock = {
+      const clock: Pick<{ now(): number }, 'now'> = {
         now: () => 10000,
       };
 
