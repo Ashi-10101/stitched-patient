@@ -64,27 +64,27 @@ TypeScript in `apps/web/` (Next.js, Vitest, fast-check), plus one optional field
     - Files: `apps/web/src/lib/waveforms.test.ts`.
     - Verify: standard.
 
-- [ ] 4. Implement Trace_Time
-  - [ ] 4.1 Create `apps/web/src/lib/traceTime.ts`
+- [x] 4. Implement Trace_Time
+  - [x] 4.1 Create `apps/web/src/lib/traceTime.ts`
     - `TraceClock`, `TraceTimeInput`, `traceTime` with the rules of the design in order, and `TRACE_STALL_MS = 2000`. No Playback_Speed input.
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7_
     - Verify: standard.
-  - [ ] 4.2 Write unit tests for Trace_Time
+  - [x] 4.2 Write unit tests for Trace_Time
     - `apps/web/src/lib/traceTime.test.ts`: advance equals elapsed time while samples arrive; same clock for 1x, 2x and 4x arrival patterns; freeze after 2 s; resume with no jump; frozen while paused; `null` without a sample; reset on a new branch_id; unchanged on the same branch_id (failed fork).
     - _Requirements: 14.4_
     - Verify: standard.
-  - [ ] 4.3 Write property test for Trace_Time
+  - [x] 4.3 Write property test for Trace_Time
     - **Property 4: Trace_Time matches the covered-time model**
     - **Validates: Requirements 2.2, 2.3, 2.4, 2.5, 2.6**
     - Files: `apps/web/src/lib/traceTime.test.ts`, `apps/web/src/test/generators.ts` (arrival-list and evaluation-time arbitraries).
     - Verify: standard.
 
-- [ ] 5. Implement the Trace_Engine
-  - [ ] 5.1 Create `apps/web/src/lib/traceEngine.ts`
+- [x] 5. Implement the Trace_Engine
+  - [x] 5.1 Create `apps/web/src/lib/traceEngine.ts`
     - `createTraceEngine()` with `onSample`, `setPlaying`, `reset`, `frame`, `clockAt`, `advancingUntilMs`, `rCrossings` and `subscribe`; rate segments with raw rates (`readVital`) and the EtCO2 Displayed_Value; reset on a new branch_id; pruning of arrivals and segments.
     - _Requirements: 2.7, 2.8, 2.9, 2.10_
     - Verify: standard.
-  - [ ] 5.2 Write property test and unit tests for the Trace_Engine
+  - [x] 5.2 Write property test and unit tests for the Trace_Engine
     - **Property 5: Phases are continuous across samples**
     - **Validates: Requirements 2.9**
     - Unit tests: reset on a new branch_id, no reset on the same one; `rCrossings` at a fixed rate; `advancingUntilMs` is `null` while paused and without a clock.

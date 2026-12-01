@@ -920,3 +920,88 @@ export const arbProviderOutcome: fc.Arbitrary<ProviderOutcome> = fc.oneof(
   { weight: 1, arbitrary: arbProviderDelay.map((delay): ProviderOutcome => ({ kind: 'reject', delay })) },
   { weight: 1, arbitrary: fc.constant<ProviderOutcome>({ kind: 'throw' }) },
 );
+
+// ---------------------------------------------------------------------------
+// Bedside monitor (bedside-monitor design "Property test settings")
+// ---------------------------------------------------------------------------
+
+/**
+ * Arrival times: ascending Wall_Clock_Times from 1000 to 10000 ms, with gaps
+ * from 50 to 3000 ms. The range makes overlapping stall windows common.
+ */
+export const arbArrivals: fc.Arbitrary<number[]> = fc
+  .array(fc.integer({ min: 50, max: 3000 }), { maxLength: 10 })
+  .map((gaps) => {
+    const arrivals: number[] = [];
+    let t = 1000;
+    for (const gap of gaps) {
+      t += gap;
+      arrivals.push(t);
+    }
+    return arrivals;
+  });
+
+/**
+ * Evaluation time: within the arrivals span, at an arrival, or beyond the
+ * last arrival by up to 5000 ms.
+ */
+export const arbEvalTime = (arrivalsMs: readonly number[]): fc.Arbitrary<number> => {
+  if (arrivalsMs.length === 0) {
+    return fc.integer({ min: 1000, max: 10000 });
+  }
+  const first = arrivalsMs[0];
+  const last = arrivalsMs[arrivalsMs.length - 1];
+  return fc.oneof(
+    { weight: 2, arbitrary: fc.constantFrom(...arrivalsMs) },
+    { weight: 3, arbitrary: fc.integer({ min: first, max: last + 5000 }) },
+  );
+};
+
+/**
+ * Trace_Time input: arrivals, playing state, evaluation time and previous
+ * clock. The previous clock's atMs is at most nowMs.
+ */
+export const arbTraceTimeInput: fc.Arbitrary<{
+  arrivalsMs: number[];
+  playing: boolean;
+  nowMs: number;
+  previousClockS: number;
+  previousAtMs: number;
+}> = arbArrivals.chain((arrivalsMs) =>
+  arbEvalTime(arrivalsMs).chain((nowMs) =>
+    fc
+      .record({
+        playing: fc.boolean(),
+        previousClockS: fc.double({ min: 0, max: 100, noNaN: true }),
+        previousAtMs: fc.integer({ min: 0, max: nowMs }),
+      })
+      .map(({ playing, previousClockS, previousAtMs }) => ({
+        arrivalsMs,
+        playing,
+        nowMs,
+        previousClockS,
+        previousAtMs,
+      })),
+  ),
+);
+
+/**
+ * Sample sequence with rates: each sample has a Simulation_Time, a heart rate
+ * and a respiratory rate. Times are mostly ascending in 1 s steps, with
+ * occasional repeats and decreases. Rates are finite positive values or NaN.
+ */
+export const arbSampleWithRates: fc.Arbitrary<{
+  simulationTime: number;
+  heartRate: number;
+  respiratoryRate: number;
+}> = fc.record({
+  simulationTime: fc.integer({ min: 0, max: 600 }),
+  heartRate: fc.oneof(
+    { weight: 4, arbitrary: fc.double({ min: 30, max: 200, noNaN: true }) },
+    { weight: 1, arbitrary: fc.constant(Number.NaN) },
+  ),
+  respiratoryRate: fc.oneof(
+    { weight: 4, arbitrary: fc.double({ min: 6, max: 40, noNaN: true }) },
+    { weight: 1, arbitrary: fc.constant(Number.NaN) },
+  ),
+});
