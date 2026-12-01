@@ -4,6 +4,7 @@
 
 'use client';
 
+import { eventCountText } from '@/lib/eventCount';
 import { BranchMetadata, CheckpointMetadata } from '@/types';
 
 interface TimelineProps {
@@ -45,7 +46,7 @@ export function Timeline({ branches, currentBranchId, checkpoints, onFork }: Tim
                     </span>
                   )}
                 </div>
-                <span className="text-xs text-gray-400">{branch.event_count} events</span>
+                <span className="text-xs text-gray-400">{eventCountText(branch.event_count)}</span>
               </div>
             </div>
           ))}

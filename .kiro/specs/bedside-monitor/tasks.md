@@ -173,34 +173,34 @@ TypeScript in `apps/web/` (Next.js, Vitest, fast-check), plus one optional field
   - Ensure all tests pass, ask the user if questions arise.
   - Verify: standard.
 
-- [ ] 11. Fix the Branch panel
-  - [ ] 11.1 Create `apps/web/src/lib/eventCount.ts` and use it in the Timeline
+- [x] 11. Fix the Branch panel
+  - [x] 11.1 Create `apps/web/src/lib/eventCount.ts` and use it in the Timeline
     - `eventCountText(n)`; `apps/web/src/components/Timeline.tsx` uses it instead of `{branch.event_count} events`.
     - _Requirements: 12.7_
     - Verify: standard.
-  - [ ] 11.2 Write property test for the event-count text
+  - [x] 11.2 Write property test for the event-count text
     - **Property 17: Event-count text**
     - **Validates: Requirements 12.7**
     - Unit examples for 0, 1 and 2. Files: `apps/web/src/lib/eventCount.test.ts`.
     - Verify: standard.
-  - [ ] 11.3 Create `apps/web/src/lib/branchPanelRefresh.ts`
+  - [x] 11.3 Create `apps/web/src/lib/branchPanelRefresh.ts`
     - `createBranchPanelRefresher` with `refresh` (skip while pending; epoch and branch check before `apply`; failures silent), `setPeriodic` (`BRANCH_PANEL_REFRESH_MS = 10_000`), `invalidate`, `dispose`.
     - _Requirements: 12.3, 12.5, 12.6_
     - Verify: standard.
-  - [ ] 11.4 Add the `branchPanelRefreshed` action to `apps/web/src/lib/sessionState.ts`
+  - [x] 11.4 Add the `branchPanelRefreshed` action to `apps/web/src/lib/sessionState.ts`
     - Guard on `session.current_branch_id === state.currentBranchId`; merge `byBranch` as `checkpointsLoaded` does; recompute `lineage`; pass through `withSides` and `withRescueGate`; change nothing else.
     - _Requirements: 12.4, 12.6_
     - Verify: standard.
-  - [ ] 11.5 Write property test for `branchPanelRefreshed`
+  - [x] 11.5 Write property test for `branchPanelRefreshed`
     - **Property 16: A Branch_Panel_Refresh changes only the Branch panel data**
     - **Validates: Requirements 12.4, 12.6**
     - Files: `apps/web/src/lib/sessionState.test.ts`, `apps/web/src/test/generators.ts` (refresh-result arbitraries).
     - Verify: standard.
-  - [ ] 11.6 Wire the refresher into `apps/web/src/hooks/useSimulationSession.ts`
+  - [x] 11.6 Wire the refresher into `apps/web/src/hooks/useSimulationSession.ts`
     - All-or-nothing `load` with `CHECKPOINTS_TIMEOUT_MS` (dispatch-free mode of `fetchLineageCheckpoints`); `refresh()` right after `interventionSucceeded`; `refresh()` when the view becomes `'clinician'`, including page open; `setPeriodic(view === 'clinician' && playing)`; `invalidate()` at fork start and on a `currentBranchId` change; a fork epoch. `RewindPanel.tsx` is not changed.
     - _Requirements: 12.1, 12.2, 12.3, 12.5, 12.6, 12.8_
     - Verify: standard.
-  - [ ] 11.7 Write tests for the Branch panel fix
+  - [x] 11.7 Write tests for the Branch panel fix
     - `apps/web/src/lib/branchPanelRefresh.test.ts` (FakeClock, mocked `load`): one refresh after an Intervention success; one on a switch to the Clinician_View; one every 10 s while periodic, none while pending; unchanged after a rejected `load`; discarded after `invalidate()`.
     - `apps/web/src/components/Timeline.test.tsx`: "1 event" and the new Checkpoint after `branchPanelRefreshed`.
     - `apps/web/src/hooks/useSimulationSession.test.ts`: the trigger helper fires after `interventionSucceeded`, with the API client mocked.

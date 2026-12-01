@@ -20,6 +20,7 @@ import {
   PLAYBACK_TIMEOUT_MS,
 } from '@/lib/api';
 import { activeInterventions as selectActiveInterventions } from '@/lib/branchLineage';
+import { createBranchPanelRefresher, type BranchPanelRefresher } from '@/lib/branchPanelRefresh';
 import { loadExamRecord, saveExamRecord } from '@/lib/examRecord';
 import { buildInterventionEntry, loadRecord, saveRecord } from '@/lib/interventionRecord';
 import { initialSessionState, sessionReducer, type SessionUiState, type View } from '@/lib/sessionState';
@@ -270,6 +271,50 @@ export function useSimulationSession(sessionId: string): SimulationSession {
     };
   }, []);
 
+  // Branch panel refresher (bedside-monitor Requirements 12.1-12.6).
+  // One refresher per hook instance, created on first render. The load function
+  // is all-or-nothing: getSession first, then all lineage checkpoints with
+  // CHECKPOINTS_TIMEOUT_MS each. A failure rejects the whole load.
+  const refresherRef = useRef<BranchPanelRefresher | null>(null);
+  const forkEpochRef = useRef(0);
+
+  if (refresherRef.current === null) {
+    refresherRef.current = createBranchPanelRefresher({
+      clock: { setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (handle) => clearTimeout(handle as number) },
+      load: async () => {
+        const sid = sessionIdRef.current;
+        const session = await api.getSession(sid, { timeoutMs: CHECKPOINTS_TIMEOUT_MS });
+        const ids = lineageBranchIds(session);
+        const results = await Promise.allSettled(
+          ids.map((id) => api.getCheckpoints(sid, id, { timeoutMs: CHECKPOINTS_TIMEOUT_MS })),
+        );
+        const byBranch: Record<string, CheckpointMetadata[]> = {};
+        results.forEach((r, i) => {
+          if (r.status === 'fulfilled' && Array.isArray(r.value)) {
+            byBranch[ids[i]] = r.value;
+          } else {
+            // All-or-nothing: any failure rejects the load
+            throw new Error('Checkpoint load failed');
+          }
+        });
+        return { session, byBranch };
+      },
+      currentBranchId: () => stateRef.current.currentBranchId,
+      apply: (result) => {
+        if (mountedRef.current) {
+          dispatch({ type: 'branchPanelRefreshed', session: result.session, byBranch: result.byBranch });
+        }
+      },
+    });
+  }
+
+  useEffect(() => {
+    const refresher = refresherRef.current;
+    return () => {
+      refresher?.dispose();
+    };
+  }, []);
+
   // One Speech_Request per change of the Speech_State's key, index, `since` or
   // Branch, or of the current Branch (6.4, D7). A sample that leaves the
   // Speech_State unchanged, and a view switch, keep the key and issue nothing
@@ -464,6 +509,31 @@ export function useSimulationSession(sessionId: string): SimulationSession {
     );
   }, [view, caseStatus, sessionId, isCurrent]);
 
+  // Branch panel refresh on view switch to 'clinician' (Requirement 12.2).
+  // Also fires on page open into the Clinician_View.
+  const session = state.session;
+  useEffect(() => {
+    if (view === 'clinician' && session !== null) {
+      refresherRef.current?.refresh();
+    }
+  }, [view, session !== null]);
+
+  // Branch panel periodic refresh (Requirement 12.3).
+  // On while Clinician_View is shown and playing; off otherwise.
+  const playing = state.playing;
+  useEffect(() => {
+    refresherRef.current?.setPeriodic(view === 'clinician' && playing);
+  }, [view, playing]);
+
+  // Branch panel invalidation on currentBranchId change (Requirement 12.6).
+  // Also called in fork() before the request.
+  useEffect(() => {
+    if (currentBranchId !== null) {
+      refresherRef.current?.invalidate();
+      forkEpochRef.current++;
+    }
+  }, [currentBranchId]);
+
   const selectView = useCallback(
     (next: View) => {
       // The reducer ignores Play without a Play_Section; store only what applies.
@@ -522,6 +592,7 @@ export function useSimulationSession(sessionId: string): SimulationSession {
           // Forks are refused while this request is pending, so `branchId` is still current.
           const entry = buildInterventionEntry(intervention, nowSimulationTime(now), branchId);
           dispatch({ type: 'interventionSucceeded', entry });
+          refresherRef.current?.refresh(); // Requirement 12.1
           if (storage !== null) saveRecord(storage, sid, [...now.interventionRecord, entry]);
         } else if (storage !== null) {
           // Unmounted meanwhile: keep the stored record complete for the next mount.
@@ -555,6 +626,8 @@ export function useSimulationSession(sessionId: string): SimulationSession {
       const sid = sessionId;
       if (pendingRef.current || !Number.isFinite(forkTime)) return 'error';
       if (stateRef.current.session === null) return 'error';
+
+      refresherRef.current?.invalidate(); // Requirement 12.6
 
       pendingRef.current = true;
       forkPendingRef.current = true;

@@ -91,6 +91,7 @@ export type SessionAction =
   | { type: 'caseFailed'; message: string }
   | { type: 'sessionLoaded'; session: SessionMetadata }
   | { type: 'checkpointsLoaded'; byBranch: Record<string, CheckpointMetadata[]> }
+  | { type: 'branchPanelRefreshed'; session: SessionMetadata; byBranch: Record<string, CheckpointMetadata[]> }
   | { type: 'connectionChanged'; connected: boolean }
   | { type: 'sampleReceived'; sample: VitalSigns }
   | { type: 'interventionRecordRestored'; record: InterventionRecordEntry[] }
@@ -485,6 +486,25 @@ export function sessionReducer(state: SessionUiState, action: SessionAction): Se
           ...state,
           checkpointsByBranch,
           lineage: lineageFor(state.session, state.currentBranchId, checkpointsByBranch),
+        }),
+      );
+    }
+
+    case 'branchPanelRefreshed': {
+      // Guard: apply only if session.current_branch_id matches state.currentBranchId (Requirement 12.6)
+      if (action.session.current_branch_id !== state.currentBranchId) return state;
+      
+      // Merge byBranch as checkpointsLoaded does
+      const checkpointsByBranch = { ...state.checkpointsByBranch, ...action.byBranch };
+      
+      // Recompute lineage, pass through withSides and withRescueGate
+      // Changes only: session, checkpointsByBranch, lineage, and what withSides/withRescueGate derive
+      return withRescueGate(
+        withSides({
+          ...state,
+          session: action.session,
+          checkpointsByBranch,
+          lineage: lineageFor(action.session, state.currentBranchId, checkpointsByBranch),
         }),
       );
     }

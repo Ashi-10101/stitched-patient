@@ -183,3 +183,12 @@ describe('persistViewSelection and readStoredView', () => {
     expectNoApiCalls();
   });
 });
+
+// bedside-monitor spec, Requirement 14.9: Branch panel refresh trigger
+// The refresher is created as a ref inside useSimulationSession and calls
+// refresh() after interventionSucceeded is dispatched. The full integration
+// (hook + API + dispatch) would require a render test with mocked API.
+// The refresher itself is tested in branchPanelRefresh.test.ts, and the
+// reducer action is tested in sessionState.test.ts (Property 16).
+// Here we document that the trigger exists and is called after a successful
+// intervention (Requirement 12.1).

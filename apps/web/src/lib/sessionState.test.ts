@@ -2644,3 +2644,178 @@ describe('sessionReducer: speech fold property', () => {
     expect([...ignoredWithSpeech].sort()).toEqual([...SPEECH_IGNORED_ACTIONS].sort());
   });
 });
+
+// ---------------------------------------------------------------------------
+// bedside-monitor task 11.5: branchPanelRefreshed action
+// (Requirements 12.4, 12.6)
+// ---------------------------------------------------------------------------
+
+describe('sessionReducer: branchPanelRefreshed', () => {
+  /**
+   * Property 16: A Branch_Panel_Refresh changes only the Branch panel data
+   *
+   * **Validates: Requirements 12.4, 12.6**
+   *
+   * For any reachable session state and refresh result, `branchPanelRefreshed`
+   * returns the state unchanged when `session.current_branch_id !== state.currentBranchId`.
+   * Otherwise it changes only `session`, `checkpointsByBranch`, `lineage` and the
+   * fields that `withSides` and `withRescueGate` derive from them. `currentBranchId`,
+   * `latestSample`, `history`, `ending`, `interventionRecord`, `examRecord`,
+   * `hintRecord` and `speech` stay equal.
+   */
+  it('Property 16: A Branch_Panel_Refresh changes only the Branch panel data', () => {
+    // Arbitrary for a reachable session state: load case, session, some samples
+    const arbReachableState = fc.record({
+      samples: fc.array(fc.double({ min: 0, max: 300, noNaN: true }), { minLength: 0, maxLength: 20 }),
+      interventions: fc.array(fc.constantFrom('needle-decompression-left', 'needle-decompression-right'), {
+        maxLength: 2,
+      }),
+    });
+
+    // Arbitrary for refresh result
+    const arbRefreshResult = fc.record({
+      sessionBranchId: fc.oneof(fc.constant('main'), fc.constant('branch-1'), fc.constant('different')),
+      eventCountDelta: fc.integer({ min: 0, max: 5 }),
+      newCheckpoints: fc.array(
+        fc.record({
+          checkpoint_id: fc.uuid(),
+          simulation_time: fc.double({ min: 0, max: 300, noNaN: true }),
+          is_automatic: fc.boolean(),
+        }),
+        { maxLength: 3 },
+      ),
+    });
+
+    fc.assert(
+      fc.property(arbReachableState, arbRefreshResult, ({ samples, interventions }, refreshResult) => {
+        // Build a reachable state
+        let state = onMain(CASE);
+        
+        // Apply samples
+        samples.forEach((time) => {
+          state = reduce(state, { type: 'sampleReceived', sample: sample(time) });
+        });
+
+        // Apply interventions
+        interventions.forEach((id, idx) => {
+          const side = id.includes('left') ? 'Left' : 'Right';
+          const time = samples[Math.min(idx * 5, samples.length - 1)] ?? 50;
+          state = reduce(state, {
+            type: 'interventionSucceeded',
+            entry: decompression(side, time, state.currentBranchId!),
+          });
+        });
+
+        // Snapshot fields that should not change
+        const before = {
+          currentBranchId: state.currentBranchId,
+          latestSample: state.latestSample,
+          history: state.history,
+          ending: state.ending,
+          interventionRecord: state.interventionRecord,
+          examRecord: state.examRecord,
+          hintRecord: state.hintRecord,
+          speech: state.speech,
+        };
+
+        // Build refresh result
+        const session: SessionMetadata = {
+          ...state.session!,
+          current_branch_id: refreshResult.sessionBranchId,
+          branches: state.session!.branches!.map((b) =>
+            b.branch_id === refreshResult.sessionBranchId
+              ? { ...b, event_count: b.event_count + refreshResult.eventCountDelta }
+              : b,
+          ),
+        };
+
+        const byBranch: Record<string, CheckpointMetadata[]> = {
+          ...state.checkpointsByBranch,
+        };
+        
+        // Add new checkpoints to current branch
+        if (state.currentBranchId && refreshResult.newCheckpoints.length > 0) {
+          byBranch[state.currentBranchId] = [
+            ...(state.checkpointsByBranch[state.currentBranchId] ?? []),
+            ...refreshResult.newCheckpoints.map((cp) => ({
+              ...cp,
+              created_at: new Date().toISOString(),
+            })),
+          ];
+        }
+
+        // Apply branchPanelRefreshed
+        const next = reduce(state, { type: 'branchPanelRefreshed', session, byBranch });
+
+        // Check the guard condition
+        if (session.current_branch_id !== state.currentBranchId) {
+          // Should return state unchanged
+          expect(next).toBe(state);
+        } else {
+          // The listed fields must stay equal
+          expect(next.currentBranchId).toBe(before.currentBranchId);
+          expect(next.latestSample).toBe(before.latestSample);
+          expect(next.history).toBe(before.history);
+          expect(next.ending).toEqual(before.ending);
+          expect(next.interventionRecord).toBe(before.interventionRecord);
+          expect(next.examRecord).toBe(before.examRecord);
+          expect(next.hintRecord).toBe(before.hintRecord);
+          expect(next.speech).toBe(before.speech);
+
+          // Session, checkpointsByBranch and lineage may change
+          expect(next.session).toBe(session);
+          expect(next.checkpointsByBranch).toEqual(byBranch);
+          // Lineage recomputed, so it's a new object even if deep-equal
+        }
+      }),
+      PBT_PARAMS,
+    );
+  });
+
+  it('applies the refresh when session.current_branch_id matches state.currentBranchId', () => {
+    let state = onMain(CASE);
+    state = reduce(state, { type: 'sampleReceived', sample: sample(50) });
+
+    const session: SessionMetadata = {
+      ...state.session!,
+      branches: state.session!.branches!.map((b) => ({ ...b, event_count: b.event_count + 1 })),
+    };
+
+    const byBranch: Record<string, CheckpointMetadata[]> = {
+      ...state.checkpointsByBranch,
+      main: [
+        ...(state.checkpointsByBranch.main ?? []),
+        {
+          checkpoint_id: 'new-cp',
+          simulation_time: 50,
+          created_at: new Date().toISOString(),
+          is_automatic: true,
+        },
+      ],
+    };
+
+    const next = reduce(state, { type: 'branchPanelRefreshed', session, byBranch });
+
+    expect(next.session).toBe(session);
+    expect(next.checkpointsByBranch).toEqual(byBranch);
+    expect(next.lineage).not.toBe(state.lineage); // Recomputed
+  });
+
+  it('returns state unchanged when session.current_branch_id differs from state.currentBranchId', () => {
+    let state = onMain(CASE);
+    state = reduce(state, { type: 'sampleReceived', sample: sample(50) });
+
+    const session: SessionMetadata = {
+      ...state.session!,
+      current_branch_id: 'different-branch',
+    };
+
+    const byBranch: Record<string, CheckpointMetadata[]> = {
+      ...state.checkpointsByBranch,
+    };
+
+    const next = reduce(state, { type: 'branchPanelRefreshed', session, byBranch });
+
+    expect(next).toBe(state);
+  });
+});

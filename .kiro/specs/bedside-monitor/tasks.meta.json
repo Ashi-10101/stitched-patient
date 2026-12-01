@@ -351,6 +351,67 @@
         "chatSessionId": "sess_80940dba-bfb2-48c8-9333-996ce179652e",
         "timestamp": 1796143653111
       }
+    ],
+    "11.1 Create `apps/web/src/lib/eventCount.ts` and use it in the Timeline": [
+      {
+        "executionId": "9dd32961-3ef2-42ca-b2b1-3a585d88bdb7",
+        "chatSessionId": "sess_80940dba-bfb2-48c8-9333-996ce179652e",
+        "timestamp": 1796146480280
+      },
+      {
+        "executionId": "9dd32961-3ef2-42ca-b2b1-3a585d88bdb7",
+        "chatSessionId": "sess_80940dba-bfb2-48c8-9333-996ce179652e",
+        "timestamp": 1796147904878
+      }
+    ],
+    "11.2 Write property test for the event-count text": [
+      {
+        "executionId": "9dd32961-3ef2-42ca-b2b1-3a585d88bdb7",
+        "chatSessionId": "sess_80940dba-bfb2-48c8-9333-996ce179652e",
+        "timestamp": 1796147908960
+      }
+    ],
+    "11.3 Create `apps/web/src/lib/branchPanelRefresh.ts`": [
+      {
+        "executionId": "9dd32961-3ef2-42ca-b2b1-3a585d88bdb7",
+        "chatSessionId": "sess_80940dba-bfb2-48c8-9333-996ce179652e",
+        "timestamp": 1796147913286
+      }
+    ],
+    "11.4 Add the `branchPanelRefreshed` action to `apps/web/src/lib/sessionState.ts`": [
+      {
+        "executionId": "9dd32961-3ef2-42ca-b2b1-3a585d88bdb7",
+        "chatSessionId": "sess_80940dba-bfb2-48c8-9333-996ce179652e",
+        "timestamp": 1796148219572
+      }
+    ],
+    "11.5 Write property test for `branchPanelRefreshed`": [
+      {
+        "executionId": "9dd32961-3ef2-42ca-b2b1-3a585d88bdb7",
+        "chatSessionId": "sess_80940dba-bfb2-48c8-9333-996ce179652e",
+        "timestamp": 1796148223678
+      }
+    ],
+    "11.6 Wire the refresher into `apps/web/src/hooks/useSimulationSession.ts`": [
+      {
+        "executionId": "9dd32961-3ef2-42ca-b2b1-3a585d88bdb7",
+        "chatSessionId": "sess_80940dba-bfb2-48c8-9333-996ce179652e",
+        "timestamp": 1796148227786
+      }
+    ],
+    "11.7 Write tests for the Branch panel fix": [
+      {
+        "executionId": "9dd32961-3ef2-42ca-b2b1-3a585d88bdb7",
+        "chatSessionId": "sess_80940dba-bfb2-48c8-9333-996ce179652e",
+        "timestamp": 1796148231720
+      }
+    ],
+    "11. Fix the Branch panel": [
+      {
+        "executionId": "9dd32961-3ef2-42ca-b2b1-3a585d88bdb7",
+        "chatSessionId": "sess_80940dba-bfb2-48c8-9333-996ce179652e",
+        "timestamp": 1796148231752
+      }
     ]
   }
 }
