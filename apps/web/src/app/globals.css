@@ -104,8 +104,24 @@ body {
   animation: sp-celebrate-heart 0.8s ease-out; animation-iteration-count: 1; }
 @keyframes sp-celebrate-heart { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-6px); } }
 
+/* ------------------------------------------------------------------ */
+/* Monitor flash (bedside-monitor spec, task 14.4)                    */
+/* ------------------------------------------------------------------ */
+
+/* The Play_Monitor frame flashes once per second while the Overall_Status is
+   not normal (Req 5.5). Only the border colour changes, so the traces stay
+   readable. Illustrative only, not an alarm signal of any standard. */
+.sp-monitor-flash {
+  animation: sp-monitor-flash 1s steps(1, end) infinite;
+}
+
+@keyframes sp-monitor-flash {
+  50% { border-color: transparent; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sp-avatar *, .sp-ending * { animation: none !important; transition: none !important; }
   .sp-unstitch { transform: var(--sp-unstitch-final); }   /* stitches already apart (7.12) */
   .sp-rate-static { display: flex; }                        /* slow / normal / fast icons (4.21) */
+  .sp-monitor, .sp-monitor * { animation: none !important; }  /* disable monitor flash */
 }

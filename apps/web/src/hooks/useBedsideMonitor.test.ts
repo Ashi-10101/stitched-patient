@@ -159,4 +159,13 @@ describe('soundConditionsFrom', () => {
     // If the function tried to access a field not in the Pick type, TypeScript would fail
     expect(conditions).toBeDefined();
   });
+
+  it('sets playing to false when state.playing is false', () => {
+    const state = stateWithSample(sample(10));
+    state.playing = false;
+
+    const conditions = soundConditionsFrom(state, true, true);
+
+    expect(conditions.playing).toBe(false);
+  });
 });

@@ -1,5 +1,10 @@
 {
-  "pbtResults": {},
+  "pbtResults": {
+    "14.8 Write property test for the readouts": {
+      "status": "passed",
+      "lastRunTimestamp": 1796181545627
+    }
+  },
   "executionHistory": {
     "1. Confirm the Physiology_Service passes `play.opening` through unchanged (read-only)": [
       {
@@ -547,6 +552,109 @@
         "executionId": "77bad69f-ce87-4427-bfcd-dab59dd7ab82",
         "chatSessionId": "sess_f8c3150c-3010-495d-ae0f-9a3d90df4ce2",
         "timestamp": 1796152778511
+      }
+    ],
+    "14.1 Add the `monitor` variant to `apps/web/src/components/VitalSign.tsx`": [
+      {
+        "executionId": "c5b206f5-1f63-4361-9b5e-f169e9c1f200",
+        "chatSessionId": "sess_f77c7d25-e910-4f6e-bc1a-a0dc1e3fcef9",
+        "timestamp": 1796154695242
+      },
+      {
+        "executionId": "c5b206f5-1f63-4361-9b5e-f169e9c1f200",
+        "chatSessionId": "sess_f77c7d25-e910-4f6e-bc1a-a0dc1e3fcef9",
+        "timestamp": 1796154852292
+      }
+    ],
+    "14.2 Create `apps/web/src/components/WaveformCanvas.tsx` and `apps/web/src/components/WaveformNote.tsx`": [
+      {
+        "executionId": "c5b206f5-1f63-4361-9b5e-f169e9c1f200",
+        "chatSessionId": "sess_f77c7d25-e910-4f6e-bc1a-a0dc1e3fcef9",
+        "timestamp": 1796154856257
+      },
+      {
+        "executionId": "c5b206f5-1f63-4361-9b5e-f169e9c1f200",
+        "chatSessionId": "sess_f77c7d25-e910-4f6e-bc1a-a0dc1e3fcef9",
+        "timestamp": 1796179438300
+      }
+    ],
+    "14.3 Create `apps/web/src/components/MonitorPanel.tsx`": [
+      {
+        "executionId": "c5b206f5-1f63-4361-9b5e-f169e9c1f200",
+        "chatSessionId": "sess_f77c7d25-e910-4f6e-bc1a-a0dc1e3fcef9",
+        "timestamp": 1796179442624
+      },
+      {
+        "executionId": "c5b206f5-1f63-4361-9b5e-f169e9c1f200",
+        "chatSessionId": "sess_f77c7d25-e910-4f6e-bc1a-a0dc1e3fcef9",
+        "timestamp": 1796179668980
+      }
+    ],
+    "14.4 Create `apps/web/src/components/PlayMonitor.tsx` and add the flash CSS": [
+      {
+        "executionId": "c5b206f5-1f63-4361-9b5e-f169e9c1f200",
+        "chatSessionId": "sess_f77c7d25-e910-4f6e-bc1a-a0dc1e3fcef9",
+        "timestamp": 1796179672730
+      },
+      {
+        "executionId": "c5b206f5-1f63-4361-9b5e-f169e9c1f200",
+        "chatSessionId": "sess_f77c7d25-e910-4f6e-bc1a-a0dc1e3fcef9",
+        "timestamp": 1796180233179
+      }
+    ],
+    "14.5 Create `apps/web/src/components/SoundToggle.tsx`": [
+      {
+        "executionId": "c5b206f5-1f63-4361-9b5e-f169e9c1f200",
+        "chatSessionId": "sess_f77c7d25-e910-4f6e-bc1a-a0dc1e3fcef9",
+        "timestamp": 1796180237182
+      },
+      {
+        "executionId": "c5b206f5-1f63-4361-9b5e-f169e9c1f200",
+        "chatSessionId": "sess_f77c7d25-e910-4f6e-bc1a-a0dc1e3fcef9",
+        "timestamp": 1796180372545
+      }
+    ],
+    "14.6 Create `apps/web/src/components/OpeningScene.tsx`": [
+      {
+        "executionId": "c5b206f5-1f63-4361-9b5e-f169e9c1f200",
+        "chatSessionId": "sess_f77c7d25-e910-4f6e-bc1a-a0dc1e3fcef9",
+        "timestamp": 1796180376726
+      },
+      {
+        "executionId": "c5b206f5-1f63-4361-9b5e-f169e9c1f200",
+        "chatSessionId": "sess_f77c7d25-e910-4f6e-bc1a-a0dc1e3fcef9",
+        "timestamp": 1796180705890
+      }
+    ],
+    "14.7 Write property test for markup independence": [
+      {
+        "executionId": "c5b206f5-1f63-4361-9b5e-f169e9c1f200",
+        "chatSessionId": "sess_f77c7d25-e910-4f6e-bc1a-a0dc1e3fcef9",
+        "timestamp": 1796180709676
+      },
+      {
+        "executionId": "c5b206f5-1f63-4361-9b5e-f169e9c1f200",
+        "chatSessionId": "sess_f77c7d25-e910-4f6e-bc1a-a0dc1e3fcef9",
+        "timestamp": 1796181373474
+      }
+    ],
+    "14.8 Write property test for the readouts": [
+      {
+        "executionId": "c5b206f5-1f63-4361-9b5e-f169e9c1f200",
+        "chatSessionId": "sess_f77c7d25-e910-4f6e-bc1a-a0dc1e3fcef9",
+        "timestamp": 1796181377280
+      },
+      {
+        "executionId": "c5b206f5-1f63-4361-9b5e-f169e9c1f200",
+        "chatSessionId": "sess_f77c7d25-e910-4f6e-bc1a-a0dc1e3fcef9",
+        "timestamp": 1796181584107
+      }
+    ],
+    "14.9 Write static-markup and source tests for the components": [
+      {
+        "executionId": "c5b206f5-1f63-4361-9b5e-f169e9c1f200",
+        "chatSessionId": "sess_f77c7d25-e910-4f6e-bc1a-a0dc1e3fcef9",
+        "timestamp": 1796181889810
       }
     ]
   }

@@ -44,21 +44,21 @@ TypeScript in `apps/web/` (Next.js, Vitest, fast-check), plus one optional field
     - `phaseAdvance`, `ecgShape`, `plethShape`, `capnoShape`, `traceBaseline`, `TraceKind`, the raised-cosine bump helper, `R_PHASE` and `CAPNO_SCALE_MAX_MMHG`, with the shape constants of the design defined once under a `TODO(author)` comment naming open question 1.
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.11_
     - Verify: standard.
-  - [ ] 3.2 Write unit tests for the waveform functions
+  - [x] 3.2 Write unit tests for the waveform functions
     - `apps/web/src/lib/waveforms.test.ts`: wrap at 1, several cycles in one step, rate 0, negative and non-finite; ECG maximum at `R_PHASE`, baseline at 0 and near 1, range; Pleth range and equal ends; Capno 0 in inspiration, plateau height, clamping above `CAPNO_SCALE_MAX_MMHG`, missing EtCO2; a source-text check for the `TODO(author)` comment naming open question 1.
     - _Requirements: 1.11, 14.2_
     - Verify: standard.
-  - [ ] 3.3 Write property test for Phase_Advance
+  - [x] 3.3 Write property test for Phase_Advance
     - **Property 1: Phase_Advance is additive and ignores invalid rates**
     - **Validates: Requirements 1.2, 1.3, 1.9**
     - Files: `apps/web/src/lib/waveforms.test.ts`, `apps/web/src/test/generators.ts` (phase and rate arbitraries, including 0, negative and non-finite rates).
     - Verify: standard.
-  - [ ] 3.4 Write property test for the cardiac shapes
+  - [x] 3.4 Write property test for the cardiac shapes
     - **Property 2: Cardiac shapes stay in range and join across cycles**
     - **Validates: Requirements 1.4, 1.5**
     - Files: `apps/web/src/lib/waveforms.test.ts`.
     - Verify: standard.
-  - [ ] 3.5 Write property test for the capnogram
+  - [x] 3.5 Write property test for the capnogram
     - **Property 3: The capnogram is monotone in EtCO2 and peaks at the plateau height**
     - **Validates: Requirements 1.6, 1.7, 1.10**
     - Files: `apps/web/src/lib/waveforms.test.ts`.
@@ -236,42 +236,42 @@ TypeScript in `apps/web/` (Next.js, Vitest, fast-check), plus one optional field
     - _Requirements: 7.6, 11.1_
     - Verify: standard.
 
-- [ ] 14. Build the monitor components
-  - [ ] 14.1 Add the `monitor` variant to `apps/web/src/components/VitalSign.tsx`
+- [x] 14. Build the monitor components
+  - [x] 14.1 Add the `monitor` variant to `apps/web/src/components/VitalSign.tsx`
     - Optional `variant` (default `'tile'`, markup unchanged) and `normalColour`; monitor variant compact, Trace_Colour in `normal`, `getAlarmColor` and `getAlarmBgColor` otherwise.
     - _Requirements: 4.3, 4.4, 4.9_
     - Verify: standard.
-  - [ ] 14.2 Create `apps/web/src/components/WaveformCanvas.tsx` and `apps/web/src/components/WaveformNote.tsx`
+  - [x] 14.2 Create `apps/web/src/components/WaveformCanvas.tsx` and `apps/web/src/components/WaveformNote.tsx`
     - Fixed `<canvas aria-hidden="true">` markup from layout props only; drawing in effects with `drawTraces`, `shouldRedraw` and `shouldAnimate`; nothing drawn when `getContext('2d')` is null. Note at `text-base`.
     - _Requirements: 2.11, 3.1, 3.3, 3.6, 3.8_
     - Verify: standard.
-  - [ ] 14.3 Create `apps/web/src/components/MonitorPanel.tsx`
+  - [x] 14.3 Create `apps/web/src/components/MonitorPanel.tsx`
     - Rows ECG, Pleth, CO₂ and the readout row, today's labels and units, `clinicianAlarmState` moved unchanged, `formatVital`, Waveform_Note under the rows.
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6_
     - Verify: standard.
-  - [ ] 14.4 Create `apps/web/src/components/PlayMonitor.tsx` and add the flash CSS
+  - [x] 14.4 Create `apps/web/src/components/PlayMonitor.tsx` and add the flash CSS
     - `<figure data-part="play-monitor">`, `role="img"` with `PLAY_MONITOR_NAME`, no `aria-live`, frame from `getAlarmBorderColor`, `sp-monitor-flash` only when not `normal` and not reduced motion. `apps/web/src/app/globals.css`: `@keyframes sp-monitor-flash` with a 1 s period and `animation: none` under `prefers-reduced-motion: reduce`.
     - _Requirements: 5.1, 5.2, 5.4, 5.5, 5.6, 5.7, 5.8_
     - Verify: standard.
-  - [ ] 14.5 Create `apps/web/src/components/SoundToggle.tsx`
+  - [x] 14.5 Create `apps/web/src/components/SoundToggle.tsx`
     - Button with `aria-pressed`, inline SVG icon, the four state texts, `disabled` when `unavailable`, play-mode focus ring, `text-base`.
     - _Requirements: 6.1, 6.6, 6.7, 6.9_
     - Verify: standard.
-  - [ ] 14.6 Create `apps/web/src/components/OpeningScene.tsx`
+  - [x] 14.6 Create `apps/web/src/components/OpeningScene.tsx`
     - Dark panel, inline SVG night ward made for this project (no blood, wounds, bone, fangs, skulls or side-specific drawing), `situationText` at `text-xl`, autofocused Start button that also focuses on mount.
     - _Requirements: 10.2, 10.3, 10.4, 10.5_
     - Verify: standard.
-  - [ ] 14.7 Write property test for markup independence
+  - [x] 14.7 Write property test for markup independence
     - **Property 7: Monitor markup does not depend on sample values**
     - **Validates: Requirements 3.8**
     - Files: `apps/web/src/components/monitorMarkup.test.tsx`.
     - Verify: standard.
-  - [ ] 14.8 Write property test for the readouts
+  - [x] 14.8 Write property test for the readouts
     - **Property 8: Readouts use Display_Precision and the colour rule**
     - **Validates: Requirements 4.3, 4.4, 4.5**
     - Files: `apps/web/src/components/monitorMarkup.test.tsx`.
     - Verify: standard.
-  - [ ] 14.9 Write static-markup and source tests for the components
+  - [x] 14.9 Write static-markup and source tests for the components
     - `apps/web/src/components/monitorComponents.test.tsx` (`renderToStaticMarkup`): Monitor_Panel rows in order with each of the six readouts once; Play_Monitor without digits, with its name, frame class per Overall_Status, no flash class under reduced motion; Sound_Toggle `aria-pressed` and four texts; Opening_Scene text and Start button; `VitalSign` tile markup unchanged; `globals.css` flash period ≥ 1 s and disabled under reduced motion; no new file of this spec mentions "IEC 60601" except as a negation.
     - _Requirements: 5.2, 5.5, 8.7, 13.3, 14.8_
     - Verify: standard.

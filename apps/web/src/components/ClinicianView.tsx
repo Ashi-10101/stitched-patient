@@ -9,18 +9,16 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getAlarmState } from '@/lib/alarms';
 import type { SessionUiState } from '@/lib/sessionState';
-import { thresholdsFor } from '@/lib/vitalBands';
-import { displayedValue, type VitalName } from '@/lib/vitals';
 import type { SimulationSession } from '@/hooks/useSimulationSession';
-import type { AlarmState, AlarmThresholds, CheckpointMetadata } from '@/types';
+import type { CheckpointMetadata } from '@/types';
 import { EndingBanner } from './EndingBanner';
 import { InterventionPanel } from './InterventionPanel';
 import { PlaybackControls } from './PlaybackControls';
 import { Timeline } from './Timeline';
 import { VitalSign } from './VitalSign';
 import { VitalsTrendChart } from './VitalsTrendChart';
+import { clinicianAlarmState } from './MonitorPanel';
 
 export const CASE_NOT_LOADED_TEXT = 'The case could not be loaded.';
 export const ACTION_ERROR_TEXT = "That didn't work. Please try again.";
@@ -91,22 +89,9 @@ export function nextActionError(previous: boolean, outcome: ActionOutcome): bool
 }
 
 /**
- * Alarm_State of a readout (play-mode 15.7, 15.8, 15.16): `undefined` (neutral
- * style) while `alarms` is `null` or when `raw` has no Displayed_Value,
- * `normal` for a vital without thresholds, otherwise the Alarm_Function of the
- * Displayed_Value, so the colour and the readout text come from one value.
+ * Re-export clinicianAlarmState so existing imports keep working.
  */
-export function clinicianAlarmState(
-  alarms: AlarmThresholds | null,
-  vital: VitalName,
-  raw: number,
-): AlarmState | undefined {
-  if (alarms === null) return undefined;
-  const threshold = thresholdsFor(alarms, vital);
-  if (threshold === undefined) return 'normal';
-  const shown = displayedValue(vital, raw);
-  return shown === undefined ? undefined : getAlarmState(shown, threshold);
-}
+export { clinicianAlarmState } from './MonitorPanel';
 
 export interface ClinicianViewProps {
   sim: Pick<SimulationSession, 'state' | 'actions' | 'notices'>;
