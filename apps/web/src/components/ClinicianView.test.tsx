@@ -24,13 +24,30 @@ import {
   runTimelineFork,
 } from './ClinicianView';
 import { EndingBanner, openPlayView } from './EndingBanner';
+import { TRACE_COLOURS } from '@/lib/monitorTheme';
+import type { BedsideMonitor } from '@/hooks/useBedsideMonitor';
+import { createTraceEngine } from '@/lib/traceEngine';
+import { SOUND_ON_TEXT, SOUND_WAITING_TEXT, WAVEFORM_NOTE_TEXT } from '@/lib/monitorText';
 
 const LABELS = ['Heart Rate', 'SpO₂', 'MAP', 'Resp Rate', 'EtCO₂', 'Tidal Volume'];
+/**
+ * Colour of each readout in `normal`: its Monitor_Panel row's Trace_Colour
+ * (bedside-monitor 4.4), which replaced the normal alarm classes of the tiles.
+ */
+const NORMAL_COLOUR: Record<string, string> = {
+  'Heart Rate': TRACE_COLOURS.ecg,
+  'SpO₂': TRACE_COLOURS.pleth,
+  'EtCO₂': TRACE_COLOURS.capno,
+  'Resp Rate': TRACE_COLOURS.capno,
+  MAP: TRACE_COLOURS.readout,
+  'Tidal Volume': TRACE_COLOURS.readout,
+};
 const ALARM_CLASSES = (['normal', 'warning', 'critical'] as const).flatMap((s) => [
   getAlarmColor(s),
   getAlarmBgColor(s),
 ]);
 const OLD_CHIP = 'Educational simulation, not for clinical use';
+const count = (html: string, needle: string): number => html.split(needle).length - 1;
 
 const SESSION: SessionMetadata = {
   session_id: 's1',
@@ -90,20 +107,26 @@ function render(state: SessionUiState, notices: Partial<SimulationSessionNotices
   );
 }
 
-/** Markup of the VitalSign tile with the given label. */
+/** Markup of the Monitor_Panel readout with the given label (bedside-monitor 4.1). */
 function tile(html: string, label: string): string {
-  const parts = html.split('<div class="flex flex-col items-center');
+  const parts = html.split('<div data-part="readout"');
   const found = parts.find((p) => p.includes(`>${label}</div>`));
-  if (!found) throw new Error(`tile ${label} not found`);
-  // A tile is its outer div plus three inner divs: it ends at the fourth `</div>`.
-  return found.split('</div>').slice(0, 4).join('</div>');
+  if (!found) throw new Error(`readout ${label} not found`);
+  // A readout is its outer div, the label div and the value row: it ends at the third `</div>`.
+  return found.split('</div>').slice(0, 3).join('</div>');
+}
+
+/** The readout has its row's Trace_Colour and no alarm class (bedside-monitor 4.4). */
+function expectNormal(t: string, label: string): void {
+  expect(t).toContain(`style="color:${NORMAL_COLOUR[label]}"`);
+  for (const cls of ALARM_CLASSES) expect(t).not.toContain(cls);
 }
 
 function expectNeutral(html: string): void {
   for (const label of LABELS) {
     const t = tile(html, label);
     expect(t).toContain('text-gray-100');
-    expect(t).toContain('bg-gray-900');
+    expect(t).not.toContain('style="color:');
     for (const cls of ALARM_CLASSES) expect(t).not.toContain(cls);
   }
 }
@@ -123,7 +146,7 @@ describe('ClinicianView', () => {
     expect(t).toContain(getAlarmColor('warning'));
     expect(t).toContain(getAlarmBgColor('warning'));
     expect(t).toContain('93.0');
-    expect(tile(html, 'Heart Rate')).toContain(getAlarmColor('normal'));
+    expectNormal(tile(html, 'Heart Rate'), 'Heart Rate');
   });
 
   it('keeps the readout texts for the baseline sample (15.14)', () => {
@@ -145,16 +168,15 @@ describe('ClinicianView', () => {
       'Tidal Volume': '535',
     };
     for (const [label, text] of Object.entries(expected)) {
-      expect(tile(html, label)).toContain(`tabular-nums ${getAlarmColor('normal')}">${text}</div>`);
+      expect(tile(html, label)).toContain(`style="color:${NORMAL_COLOUR[label]}">${text}</span>`);
     }
   });
 
   it('shows raw RR 11.9999 as "12" with the normal colour, not the warning colour (15.17)', () => {
     const html = render(build(...LOADED, { type: 'sampleReceived', sample: sample(10, { respiratory_rate: 11.9999 }) }));
     const t = tile(html, 'Resp Rate');
-    expect(t).toContain('>12</div>');
-    expect(t).toContain(getAlarmColor('normal'));
-    expect(t).toContain(getAlarmBgColor('normal'));
+    expect(t).toContain('>12</span>');
+    expectNormal(t, 'Resp Rate');
     expect(t).not.toContain(getAlarmColor('warning'));
     expect(t).not.toContain(getAlarmBgColor('warning'));
   });
@@ -232,8 +254,7 @@ describe('ClinicianView', () => {
     const others = (['warning', 'critical'] as const).flatMap((s) => [getAlarmColor(s), getAlarmBgColor(s)]);
     for (const label of ['EtCO₂', 'Tidal Volume']) {
       const t = tile(html, label);
-      expect(t).toContain(getAlarmColor('normal'));
-      expect(t).toContain(getAlarmBgColor('normal'));
+      expectNormal(t, label);
       for (const cls of others) expect(t).not.toContain(cls);
     }
   });
@@ -510,5 +531,49 @@ describe('ClinicianView without patient speech (patient-speech 7.8, 12.6)', () =
         expect(html).not.toContain(line);
       }
     }
+  });
+});
+
+describe('ClinicianView with the bedside monitor (bedside-monitor 4.1, 4.7, 6.1)', () => {
+  const monitor: BedsideMonitor = {
+    engine: createTraceEngine(),
+    sound: { on: true, status: 'waiting', toggle: vi.fn() },
+    reducedMotion: false,
+  };
+  const state = build(...LOADED, { type: 'sampleReceived', sample: sample(10) });
+  const html = renderToStaticMarkup(
+    <ClinicianView
+      sim={{ state, actions: stubActions(), notices: { pauseFailed: false, streamError: null } }}
+      monitor={monitor}
+    />,
+  );
+
+  it('shows the Monitor_Panel with its traces and the Waveform_Note instead of the tile grids', () => {
+    expect(html).toContain('data-part="monitor-panel"');
+    expect(count(html, '<canvas aria-hidden="true"')).toBe(3);
+    expect(html).toContain(WAVEFORM_NOTE_TEXT);
+    expect(html).not.toContain('grid grid-cols-3 gap-4');
+  });
+
+  it('puts a pressed Sound_Toggle at the end of the playback row while the browser has not allowed audio', () => {
+    const row = html.indexOf('data-part="playback-row"');
+    const playButton = html.indexOf('aria-label="Play"');
+    const toggle = html.indexOf('data-control="sound"');
+    expect(playButton).toBeGreaterThan(row);
+    expect(toggle).toBeGreaterThan(playButton);
+    expect(html).toMatch(/<button type="button" data-control="sound"[^>]*aria-pressed="true"/);
+    expect(html).toContain(SOUND_ON_TEXT);
+    expect(html).toContain(SOUND_WAITING_TEXT);
+  });
+
+  it('keeps the trend chart, the Intervention panel and the Timeline', () => {
+    expect(html).toContain('Interventions');
+    expect(html.indexOf('data-part="monitor-panel"')).toBeLessThan(html.indexOf('Interventions'));
+  });
+
+  it('without a monitor shows the panel with empty traces and no Sound_Toggle', () => {
+    const without = render(state);
+    expect(without).toContain('data-part="monitor-panel"');
+    expect(without).not.toContain('data-control="sound"');
   });
 });

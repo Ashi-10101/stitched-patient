@@ -42,12 +42,24 @@
  * Speech_Bubble_Slot, which the arithmetic above already reserves, and a
  * visually hidden polite region after the exam region while there is no
  * Ending. The Avatar's accessible name stays the Status_Sentence.
+ *
+ * Monitor (bedside-monitor design "Layout", D6; Requirements 5.1, 5.3, 5.9,
+ * 5.10, 6.1): with a `monitor`, the patient column becomes a grid. From `lg`
+ * the Play_Monitor sits in a 9rem column beside the Avatar (two 44 px traces,
+ * the frame and the wrapped note, about 250 px, below the Avatar's 496 px), so
+ * the column height does not change; the Avatar's `100%` cap is then the first
+ * grid column, about 248 px in the exam layout and unchanged in the two-column
+ * one. Below `lg` the Play_Monitor stacks under the StatusLine at full width
+ * (at most 28rem) and its canvas follows the width, so 320 px does not scroll
+ * sideways. The Sound_Toggle goes in `play-toolbar`, beside the playback
+ * controls. Without a `monitor` the markup is exactly the one described above.
  */
 
 'use client';
 
 import { useCallback, useMemo, useReducer, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { SimulationSession, SimulationSessionActions } from '@/hooks/useSimulationSession';
+import type { BedsideMonitor } from '@/hooks/useBedsideMonitor';
 import { activeExamEntries } from '@/lib/branchLineage';
 import type { Ending } from '@/lib/endingEvaluator';
 import { findingsNewestFirst } from '@/lib/examRecord';
@@ -60,7 +72,9 @@ import { GoalBar } from './GoalBar';
 import { HintPanel } from './HintPanel';
 import { InterventionPanel, NOT_AVAILABLE_TEXT } from './InterventionPanel';
 import { PlaybackControls } from './PlaybackControls';
+import { PlayMonitor } from './PlayMonitor';
 import { RewindPanel } from './RewindPanel';
+import { SoundToggle } from './SoundToggle';
 import { SpeechLiveRegion } from './SpeechLiveRegion';
 import { StatusLine } from './StatusLine';
 import { SPEECH_BAND_HEIGHT, StitchedPatient } from './StitchedPatient';
@@ -145,6 +159,13 @@ export interface PlayViewProps {
    * row; when absent, the playback controls render exactly as before.
    */
   toolbarStart?: ReactNode;
+  /**
+   * The bedside monitor (bedside-monitor 5.1, 6.1): its Trace_Engine draws the
+   * Play_Monitor and its sound state drives the Sound_Toggle in the toolbar.
+   * Without it there is no Play_Monitor and no toggle, and the view renders as
+   * before.
+   */
+  monitor?: BedsideMonitor;
 }
 
 /** Which Rewind button opened the Rewind_Panel. */
@@ -182,7 +203,7 @@ interface ToastMessage {
   message: string;
 }
 
-export function PlayView({ sim, toolbarStart }: PlayViewProps) {
+export function PlayView({ sim, toolbarStart, monitor }: PlayViewProps) {
   const { state, actions, notices } = sim;
   const [interventionPending, setInterventionPending] = useState(false);
   const [forkPending, setForkPending] = useState(false);
@@ -313,12 +334,18 @@ export function PlayView({ sim, toolbarStart }: PlayViewProps) {
           : 'sp-play flex min-h-[calc(100vh-var(--notice-h))] flex-col gap-2 bg-[var(--sp-bg)] px-4 py-2 text-base text-[var(--sp-text)] [@media(min-width:1280px)_and_(min-height:720px)]:h-[calc(100vh-var(--notice-h))] [@media(min-width:1280px)_and_(min-height:720px)]:overflow-hidden'
       }
     >
-      {toolbarStart === undefined || toolbarStart === null ? (
+      {(toolbarStart === undefined || toolbarStart === null) && monitor === undefined ? (
         playbackControls
       ) : (
         <div data-part="play-toolbar" className="flex flex-wrap items-center gap-2">
           {toolbarStart}
-          <div className="min-w-0 flex-1">{playbackControls}</div>
+          <div className="min-w-0 flex-1 basis-[18rem]">{playbackControls}</div>
+          {/* Below 640 px the toggle takes its own line, so the playback controls keep their width. */}
+          {monitor !== undefined && (
+            <div className="basis-full sm:basis-auto">
+              <SoundToggle on={monitor.sound.on} status={monitor.sound.status} onToggle={monitor.sound.toggle} />
+            </div>
+          )}
         </div>
       )}
 
@@ -329,7 +356,14 @@ export function PlayView({ sim, toolbarStart }: PlayViewProps) {
             : 'grid grid-cols-1 gap-6 xl:min-h-0 xl:flex-1 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)_minmax(0,4fr)]'
         }
       >
-        <div data-part="patient-column" className="flex min-w-0 flex-col">
+        <div
+          data-part="patient-column"
+          className={
+            monitor === undefined
+              ? 'flex min-w-0 flex-col'
+              : 'grid min-w-0 grid-cols-1 content-start gap-x-2 lg:grid-cols-[minmax(0,1fr)_9rem]'
+          }
+        >
           <div
             data-part="play-avatar"
             className={
@@ -346,7 +380,28 @@ export function PlayView({ sim, toolbarStart }: PlayViewProps) {
               variant="live"
             />
           </div>
-          <StatusLine overallStatus={state.avatar.overallStatus} statusSentence={statusSentence} />
+          {monitor === undefined ? (
+            <StatusLine overallStatus={state.avatar.overallStatus} statusSentence={statusSentence} />
+          ) : (
+            // The StatusLine keeps the full column width under the Avatar and the monitor.
+            <div className="min-w-0 lg:col-span-2">
+              <StatusLine overallStatus={state.avatar.overallStatus} statusSentence={statusSentence} />
+            </div>
+          )}
+          {/* Below lg the Play_Monitor stacks under the StatusLine at full width; from lg
+              it sits in a 9rem column beside the Avatar, outside its SVG (5.3, 5.9, 5.10). */}
+          {monitor !== undefined && (
+            <div
+              data-part="play-monitor-slot"
+              className="mx-auto mt-3 w-full max-w-md lg:col-start-2 lg:row-start-1 lg:mt-0 lg:max-w-none"
+            >
+              <PlayMonitor
+                engine={monitor.engine}
+                overallStatus={state.avatar.overallStatus}
+                reducedMotion={monitor.reducedMotion}
+              />
+            </div>
+          )}
         </div>
 
         <div data-part="action-column" className="flex min-w-0 flex-col gap-2">

@@ -276,34 +276,34 @@ TypeScript in `apps/web/` (Next.js, Vitest, fast-check), plus one optional field
     - _Requirements: 5.2, 5.5, 8.7, 13.3, 14.8_
     - Verify: standard.
 
-- [ ] 15. Wire the monitor into the views
-  - [ ] 15.1 Update `apps/web/src/components/ClinicianView.tsx`
+- [x] 15. Wire the monitor into the views
+  - [x] 15.1 Update `apps/web/src/components/ClinicianView.tsx`
     - Replace the two `VitalSign` grids with `<MonitorPanel>`; add `<SoundToggle>` to the playback row; keep the trend chart, Intervention panel, Timeline, Ending banner and header. Optional `monitor` prop.
     - _Requirements: 4.1, 4.7, 4.8, 6.1_
     - Verify: standard.
-  - [ ] 15.2 Update `apps/web/src/components/PlayView.tsx`
+  - [x] 15.2 Update `apps/web/src/components/PlayView.tsx`
     - Avatar and `<PlayMonitor>` side by side at `lg`+, stacked under the StatusLine below `lg`; `<SoundToggle>` in `play-toolbar`; `AVATAR_WRAPPER_STYLE` width cap; layout comment updated. Avatar markup unchanged. Optional `monitor` prop.
     - _Requirements: 5.1, 5.3, 5.9, 5.10, 6.1_
     - Verify: standard.
-  - [ ] 15.3 Update `apps/web/src/components/SessionScreen.tsx`
+  - [x] 15.3 Update `apps/web/src/components/SessionScreen.tsx`
     - `'opening'` mode with `SafetyNotice`, `ViewSwitcher` and `OpeningScene` wired to `actions.dismissOpening`; optional `monitor` prop passed to both views.
     - _Requirements: 10.1, 10.6, 10.7, 10.9, 10.11, 13.4_
     - Verify: standard.
-  - [ ] 15.4 Update `apps/web/src/app/session/[sessionId]/page.tsx`
+  - [x] 15.4 Update `apps/web/src/app/session/[sessionId]/page.tsx`
     - `const monitor = useBedsideMonitor(sessionId, sim.state)` and `<SessionScreen sim={sim} monitor={monitor} />`.
     - _Requirements: 2.10, 6.4_
     - Verify: standard.
-  - [ ] 15.5 Extend the screen symmetry property test
+  - [x] 15.5 Extend the screen symmetry property test
     - **Property 14: Screen symmetry with the monitor**
     - **Validates: Requirements 11.3**
     - Files: `apps/web/src/components/sideSymmetry.test.tsx` (a `monitor` from a test Trace_Engine; the Opening_Scene mode).
     - Verify: standard.
-  - [ ] 15.6 Update the view-level markup tests
+  - [x] 15.6 Update the view-level markup tests
     - `apps/web/src/components/ClinicianView.test.tsx`, `PlayView.test.tsx`, `SessionScreen.test.tsx`: Waveform_Note and Sound_Toggle in both views; Opening_Scene with `situationText`, Start button and Safety_Notice through `SessionScreen`; `'opening'` mode order. If an existing test fails because of the intended layout change, update its selectors only. If an existing behaviour assertion fails, stop and ask the user.
     - _Requirements: 3.6, 10.9, 13.4, 14.8_
     - Verify: standard.
 
-- [ ] 16. Run the final constraint checks (read-only)
+- [x] 16. Run the final constraint checks (read-only)
   - From the repository root, all of these must hold: `git diff apps/web/package.json` adds no runtime dependency; `git diff cases/adult-tension-pneumothorax.yaml` shows only the added `play.opening` lines; `git diff -U0 | grep '^-.*TODO(author)'` prints nothing; `git status --short services/physiology/` prints nothing.
   - Files: none changed. If a check fails, report it to the user and do not commit.
   - _Requirements: 13.1, 13.2, 13.3, 13.5_

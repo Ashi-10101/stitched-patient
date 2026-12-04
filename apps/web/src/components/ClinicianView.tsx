@@ -11,14 +11,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SessionUiState } from '@/lib/sessionState';
 import type { SimulationSession } from '@/hooks/useSimulationSession';
+import type { BedsideMonitor } from '@/hooks/useBedsideMonitor';
 import type { CheckpointMetadata } from '@/types';
 import { EndingBanner } from './EndingBanner';
 import { InterventionPanel } from './InterventionPanel';
+import { MonitorPanel } from './MonitorPanel';
 import { PlaybackControls } from './PlaybackControls';
+import { SoundToggle } from './SoundToggle';
 import { Timeline } from './Timeline';
-import { VitalSign } from './VitalSign';
 import { VitalsTrendChart } from './VitalsTrendChart';
-import { clinicianAlarmState } from './MonitorPanel';
 
 export const CASE_NOT_LOADED_TEXT = 'The case could not be loaded.';
 export const ACTION_ERROR_TEXT = "That didn't work. Please try again.";
@@ -95,9 +96,15 @@ export { clinicianAlarmState } from './MonitorPanel';
 
 export interface ClinicianViewProps {
   sim: Pick<SimulationSession, 'state' | 'actions' | 'notices'>;
+  /**
+   * The bedside monitor (bedside-monitor 4.1, 6.1): its Trace_Engine draws the
+   * Monitor_Panel traces and its sound state drives the Sound_Toggle. Without
+   * it the panel shows the readouts over empty traces and there is no toggle.
+   */
+  monitor?: BedsideMonitor;
 }
 
-export function ClinicianView({ sim }: ClinicianViewProps) {
+export function ClinicianView({ sim, monitor }: ClinicianViewProps) {
   const { state, actions, notices } = sim;
   const { caseData, latestSample } = state;
   const [pending, setPending] = useState(false);
@@ -140,20 +147,6 @@ export function ClinicianView({ sim }: ClinicianViewProps) {
     [state, actions, recordOutcome],
   );
 
-  // Alarm colours need the case's thresholds and a real sample; otherwise the
-  // readouts are neutral, so a missing value never reads as an alarm (1.11).
-  const alarms = caseData !== null && latestSample !== null ? caseData.alarms : null;
-
-  const v = latestSample ?? {
-    simulation_time: 0,
-    heart_rate: 0,
-    respiratory_rate: 0,
-    spo2: 0,
-    mean_arterial_pressure: 0,
-    etco2: 0,
-    tidal_volume: 0,
-  };
-
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -186,63 +179,25 @@ export function ClinicianView({ sim }: ClinicianViewProps) {
 
       <EndingBanner ending={state.ending.ending} onSelectView={actions.selectView} />
 
-      <PlaybackControls
-        playing={state.playing}
-        speed={state.speed}
-        simulationTime={latestSample?.simulation_time ?? 0}
-        onPlayPause={() => void actions.setPlaying(!state.playing)}
-        onSpeedChange={(speed) => void actions.setSpeed(speed)}
-      />
+      {/* The playback row; the Sound_Toggle sits at its end (bedside-monitor 6.1). */}
+      <div data-part="playback-row" className="flex flex-wrap items-stretch gap-4">
+        <div className="min-w-0 flex-1">
+          <PlaybackControls
+            playing={state.playing}
+            speed={state.speed}
+            simulationTime={latestSample?.simulation_time ?? 0}
+            onPlayPause={() => void actions.setPlaying(!state.playing)}
+            onSpeedChange={(speed) => void actions.setSpeed(speed)}
+          />
+        </div>
+        {monitor !== undefined && (
+          <SoundToggle on={monitor.sound.on} status={monitor.sound.status} onToggle={monitor.sound.toggle} />
+        )}
+      </div>
 
       <div className="grid grid-cols-12 gap-6">
         <div className="col-span-8 space-y-6">
-          <div className="grid grid-cols-3 gap-4">
-            <VitalSign
-              label="Heart Rate"
-              vital="heartRate"
-              raw={v.heart_rate}
-              unit="bpm"
-              alarmState={clinicianAlarmState(alarms, 'heartRate', v.heart_rate)}
-            />
-            <VitalSign
-              label="SpO₂"
-              vital="spO2"
-              raw={v.spo2}
-              unit="%"
-              alarmState={clinicianAlarmState(alarms, 'spO2', v.spo2)}
-            />
-            <VitalSign
-              label="MAP"
-              vital="meanArterialPressure"
-              raw={v.mean_arterial_pressure}
-              unit="mmHg"
-              alarmState={clinicianAlarmState(alarms, 'meanArterialPressure', v.mean_arterial_pressure)}
-            />
-          </div>
-
-          <div className="grid grid-cols-3 gap-4">
-            <VitalSign
-              label="Resp Rate"
-              vital="respiratoryRate"
-              raw={v.respiratory_rate}
-              unit="br/min"
-              alarmState={clinicianAlarmState(alarms, 'respiratoryRate', v.respiratory_rate)}
-            />
-            <VitalSign
-              label="EtCO₂"
-              vital="etCO2"
-              raw={v.etco2}
-              unit="mmHg"
-              alarmState={clinicianAlarmState(alarms, 'etCO2', v.etco2)}
-            />
-            <VitalSign
-              label="Tidal Volume"
-              vital="tidalVolume"
-              raw={v.tidal_volume}
-              unit="mL"
-              alarmState={clinicianAlarmState(alarms, 'tidalVolume', v.tidal_volume)}
-            />
-          </div>
+          <MonitorPanel state={state} engine={monitor?.engine} reducedMotion={monitor?.reducedMotion ?? false} />
 
           {state.history.length > 0 && <VitalsTrendChart history={state.history} />}
         </div>

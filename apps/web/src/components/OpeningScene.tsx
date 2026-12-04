@@ -30,7 +30,7 @@ export function OpeningScene({ situationText, onStart }: OpeningSceneProps) {
   return (
     <section
       data-part="opening-scene"
-      className="sp-play flex min-h-[calc(100vh-var(--notice-h)-7rem)] flex-col items-center justify-center rounded-lg px-4 py-8"
+      className="sp-play flex min-h-[calc(100vh-var(--notice-h)-8rem)] flex-col items-center justify-center rounded-lg px-4 py-8"
       style={{ backgroundColor: '#1a1625' }}
     >
       {/* Night ward scene - symmetric illustration */}

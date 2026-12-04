@@ -10,6 +10,9 @@ import { CASE_NOT_LOADED_TEXT } from './ClinicianView';
 import { SAFETY_NOTICE_TEXT } from './SafetyNotice';
 import { CONNECTING_TEXT, LOADING_TEXT, SessionScreen, sessionScreenMode } from './SessionScreen';
 import { PLAY_CASE_FAILED_TEXT } from './ViewSwitcher';
+import type { BedsideMonitor } from '@/hooks/useBedsideMonitor';
+import { createTraceEngine } from '@/lib/traceEngine';
+import { OPENING_START_TEXT, WAVEFORM_NOTE_TEXT } from '@/lib/monitorText';
 
 const SESSION: SessionMetadata = {
   session_id: 's1',
@@ -195,7 +198,7 @@ describe('SessionScreen', () => {
     const root = html.indexOf(PLAY_ROOT);
     const toolbar = html.indexOf(TOOLBAR);
     const switcher = html.indexOf(RADIOGROUP);
-    const controlsWrapper = html.indexOf('<div class="min-w-0 flex-1">', toolbar);
+    const controlsWrapper = html.indexOf('<div class="min-w-0 flex-1 basis-[18rem]">', toolbar);
     const playButton = html.indexOf('aria-label="Play"');
     expect(root).toBeGreaterThanOrEqual(0);
     expect(toolbar).toBeGreaterThan(root);
@@ -321,5 +324,71 @@ describe('session page source', () => {
 
   it('does not render the Safety_Notice text itself', () => {
     expect(PAGE).not.toContain('Educational simulation');
+  });
+});
+
+describe('SessionScreen with the bedside monitor and the Opening_Scene (bedside-monitor 10.1, 10.9, 13.4)', () => {
+  const monitor = (): BedsideMonitor => ({
+    engine: createTraceEngine(),
+    sound: { on: false, status: 'off', toggle: vi.fn() },
+    reducedMotion: false,
+  });
+
+  function renderWith(state: SessionUiState, withMonitor = true): string {
+    return renderToStaticMarkup(
+      <SessionScreen
+        sim={{
+          state,
+          activeInterventions: [],
+          statusSentence: null,
+          speech: null,
+          actions: stubActions(),
+          notices: { pauseFailed: false, streamError: null },
+        }}
+        monitor={withMonitor ? monitor() : undefined}
+      />,
+    );
+  }
+
+  const opening = CASE.play?.opening;
+
+  it('the fixture case has an Opening_Section', () => {
+    expect(opening?.situationText).toBeTruthy();
+  });
+
+  it('in the opening mode shows the Safety_Notice once, then the View_Switcher, then the Opening_Scene', () => {
+    const state = build(...loadedNotConnected('play', false));
+    expect(sessionScreenMode(state)).toBe('opening');
+    const html = renderWith(state);
+    const notice = html.indexOf(SAFETY_NOTICE_TEXT);
+    const switcher = html.indexOf(RADIOGROUP);
+    const scene = html.indexOf('data-part="opening-scene"');
+    expect(count(html, SAFETY_NOTICE_TEXT)).toBe(1);
+    expect(switcher).toBeGreaterThan(notice);
+    expect(scene).toBeGreaterThan(switcher);
+    // renderToStaticMarkup escapes the apostrophes.
+    expect(textOf(html)).toContain(opening!.situationText.replace(/'/g, '&#x27;'));
+    expect(html).toMatch(new RegExp(`<button[^>]*data-control="opening-start"[^>]*>${OPENING_START_TEXT}</button>`));
+    expect(html).not.toContain(PLAY_ROOT);
+    expect(html).not.toContain('data-part="monitor-panel"');
+    expect(html).not.toContain(CONNECTING_TEXT);
+  });
+
+  it('passes the monitor to both views', () => {
+    const play = renderWith(build(...live('play')));
+    expect(play).toContain('data-part="play-monitor"');
+    expect(play).toContain('data-control="sound"');
+    expect(play).toContain(WAVEFORM_NOTE_TEXT);
+
+    const clinician = renderWith(build(...live('clinician')));
+    expect(clinician).toContain('data-part="monitor-panel"');
+    expect(clinician).toContain('data-control="sound"');
+    expect(clinician).toContain(WAVEFORM_NOTE_TEXT);
+  });
+
+  it('without a monitor the views have no Sound_Toggle and no Play_Monitor', () => {
+    const play = renderWith(build(...live('play')), false);
+    expect(play).not.toContain('data-control="sound"');
+    expect(play).not.toContain('data-part="play-monitor"');
   });
 });

@@ -14,6 +14,10 @@
  * patient-speech task 7.4 adds Property 9 at the end of this file: the same
  * symmetry with speech, over runs that cross the insult time, the hold,
  * rotation, the mirrored needle and both Endings (Requirement 8.4).
+ *
+ * bedside-monitor task 15.5 adds Property 14 at the end: the same symmetry
+ * with a `monitor` built from a test Trace_Engine, and for the Opening_Scene
+ * mode of `SessionScreen` (bedside-monitor Requirement 11.3).
  */
 
 import { describe, expect, it, vi } from 'vitest';
@@ -34,12 +38,15 @@ import { checkedScriptedLine, targetSpeechKey } from '@/lib/speechSelector';
 import { selectStatus } from '@/lib/statusSelector';
 import { formatMSS, remainingSeconds } from '@/lib/timeFormat';
 import type { SimulationSessionActions, SimulationSessionNotices } from '@/hooks/useSimulationSession';
+import type { BedsideMonitor } from '@/hooks/useBedsideMonitor';
+import { createTraceEngine } from '@/lib/traceEngine';
 import { CASE_LEFT, CASE_RIGHT } from '@/test/caseFixtures';
 import { PBT_PARAMS } from '@/test/pbt';
 import type { CaseData, PlaybackSpeed, SessionMetadata, Side, VitalSigns } from '@/types';
 import { ClinicianView } from './ClinicianView';
 import { hintButtonText, NO_HINTS_LEFT_TEXT } from './HintPanel';
 import { NOT_AVAILABLE_TEXT, PlayView } from './PlayView';
+import { SessionScreen } from './SessionScreen';
 
 // ---------------------------------------------------------------------------
 // Fixtures and helpers (copied in small form from PlayView.test.tsx and sessionState.test.ts)
@@ -84,7 +91,7 @@ function stubActions(): SimulationSessionActions {
 const NOTICES: SimulationSessionNotices = { pauseFailed: false, streamError: null };
 
 /** Markup of both views for `state`; the Status_Sentence is computed as useSimulationSession does. */
-function renderBoth(state: SessionUiState): { play: string; clinician: string } {
+function renderBoth(state: SessionUiState, monitor?: BedsideMonitor): { play: string; clinician: string } {
   const caseData = state.caseData;
   const statusSentence =
     caseData !== null && caseData.play !== undefined
@@ -100,9 +107,12 @@ function renderBoth(state: SessionUiState): { play: string; clinician: string } 
           actions: stubActions(),
           notices: NOTICES,
         }}
+        monitor={monitor}
       />,
     ),
-    clinician: renderToStaticMarkup(<ClinicianView sim={{ state, actions: stubActions(), notices: NOTICES }} />),
+    clinician: renderToStaticMarkup(
+      <ClinicianView sim={{ state, actions: stubActions(), notices: NOTICES }} monitor={monitor} />,
+    ),
   };
 }
 
@@ -888,4 +898,71 @@ describe('screen symmetry with speech (patient-speech 7.4)', () => {
       }
     }
   }, 300_000);
+});
+
+// ---------------------------------------------------------------------------
+// bedside-monitor task 15.5: Property 14
+// ---------------------------------------------------------------------------
+
+type SoundStatus = BedsideMonitor['sound']['status'];
+
+/** A `monitor` from a test Trace_Engine fed with the run's history; nothing in it depends on the Variant. */
+function testMonitor(state: SessionUiState, status: SoundStatus, reducedMotion: boolean): BedsideMonitor {
+  const engine = createTraceEngine();
+  const branchId = state.currentBranchId ?? 'b1';
+  state.history.forEach((s, i) => engine.onSample(s, branchId, 1000 * (i + 1)));
+  return {
+    engine,
+    sound: { on: status === 'waiting' || status === 'running', status, toggle: () => {} },
+    reducedMotion,
+  };
+}
+
+/** `SessionScreen` markup in the Opening_Scene mode for the run's state. */
+function renderOpening(state: SessionUiState, monitor: BedsideMonitor): string {
+  const opening: SessionUiState = { ...state, view: 'play', openingShown: true };
+  return renderToStaticMarkup(
+    <SessionScreen
+      sim={{
+        state: opening,
+        activeInterventions: [],
+        statusSentence: null,
+        speech: null,
+        actions: stubActions(),
+        notices: NOTICES,
+      }}
+      monitor={monitor}
+    />,
+  );
+}
+
+// Feature: bedside-monitor, Property 14: Screen symmetry with the monitor
+describe('Property 14: Screen symmetry with the monitor', () => {
+  const arbStatus = fc.constantFrom<SoundStatus>('off', 'waiting', 'running', 'unavailable');
+
+  it('both views with a monitor and the Opening_Scene mode render the same markup in both Variants', () => {
+    /** Validates: bedside-monitor Requirement 11.3 */
+    fc.assert(
+      fc.property(arbOps, arbStatus, fc.boolean(), (ops, status, reducedMotion) => {
+        const [left, right] = runBoth(ops);
+        const a = renderBoth(left.state, testMonitor(left.state, status, reducedMotion));
+        const b = renderBoth(right.state, testMonitor(right.state, status, reducedMotion));
+
+        // No empty pass: the monitor parts are there.
+        expect(a.play).toContain('data-part="play-monitor"');
+        expect(a.play).toContain('data-control="sound"');
+        expect(a.clinician).toContain('data-part="monitor-panel"');
+        expect(a.clinician).toContain('data-control="sound"');
+
+        expectSameMarkup('PlayView', a.play, b.play);
+        expectSameMarkup('ClinicianView', a.clinician, b.clinician);
+
+        const openingA = renderOpening(left.state, testMonitor(left.state, status, reducedMotion));
+        const openingB = renderOpening(right.state, testMonitor(right.state, status, reducedMotion));
+        expect(openingA).toContain('data-part="opening-scene"');
+        expectSameMarkup('SessionScreen (opening)', openingA, openingB);
+      }),
+      PBT_PARAMS,
+    );
+  });
 });

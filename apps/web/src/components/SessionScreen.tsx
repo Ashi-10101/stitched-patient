@@ -11,8 +11,10 @@
 'use client';
 
 import type { SimulationSession } from '@/hooks/useSimulationSession';
+import type { BedsideMonitor } from '@/hooks/useBedsideMonitor';
 import type { SessionUiState } from '@/lib/sessionState';
 import { ClinicianView } from './ClinicianView';
+import { OpeningScene } from './OpeningScene';
 import { PlayView } from './PlayView';
 import { SafetyNotice } from './SafetyNotice';
 import { ViewSwitcher } from './ViewSwitcher';
@@ -43,9 +45,11 @@ export function sessionScreenMode(
 
 export interface SessionScreenProps {
   sim: SimulationSession;
+  /** The bedside monitor, passed to both views (bedside-monitor 2.10, 6.4). */
+  monitor?: BedsideMonitor;
 }
 
-export function SessionScreen({ sim }: SessionScreenProps) {
+export function SessionScreen({ sim, monitor }: SessionScreenProps) {
   const { state, actions, notices } = sim;
   const mode = sessionScreenMode(state);
 
@@ -63,7 +67,7 @@ export function SessionScreen({ sim }: SessionScreenProps) {
       <SafetyNotice />
       {mode === 'play' ? (
         <main className="min-h-[calc(100vh-var(--notice-h))]">
-          <PlayView sim={sim} toolbarStart={switcher} />
+          <PlayView sim={sim} toolbarStart={switcher} monitor={monitor} />
         </main>
       ) : (
         <main className="min-h-[calc(100vh-var(--notice-h))] p-6 space-y-6">
@@ -79,7 +83,12 @@ export function SessionScreen({ sim }: SessionScreenProps) {
               {notices.streamError && <div className="mt-2 text-base text-red-400">{notices.streamError}</div>}
             </div>
           )}
-          {mode === 'clinician' && <ClinicianView sim={sim} />}
+          {/* The Opening_Scene comes before the first Play_View; the Safety_Notice
+              stays above it and the View_Switcher with it (bedside-monitor 10.1, 10.9, 13.4). */}
+          {mode === 'opening' && state.caseData?.play?.opening !== undefined && (
+            <OpeningScene situationText={state.caseData.play.opening.situationText} onStart={actions.dismissOpening} />
+          )}
+          {mode === 'clinician' && <ClinicianView sim={sim} monitor={monitor} />}
         </main>
       )}
     </>

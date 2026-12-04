@@ -11,6 +11,9 @@ import type { Ending } from '@/lib/endingEvaluator';
 import { initialSessionState, sessionReducer, type SessionAction, type SessionUiState } from '@/lib/sessionState';
 import { checkedScriptedLine } from '@/lib/speechSelector';
 import type { SimulationSessionActions, SimulationSessionNotices } from '@/hooks/useSimulationSession';
+import type { BedsideMonitor } from '@/hooks/useBedsideMonitor';
+import { createTraceEngine } from '@/lib/traceEngine';
+import { PLAY_MONITOR_NAME, SOUND_OFF_TEXT, WAVEFORM_NOTE_TEXT } from '@/lib/monitorText';
 import { CASE } from '@/test/caseFixtures';
 import type { CaseData, SessionMetadata, VitalSigns } from '@/types';
 import { SKIN_PALETTES } from './StitchedPatient';
@@ -449,7 +452,7 @@ describe('PlayView toolbarStart', () => {
     const html = renderWith(state, { toolbarStart: <span data-test="tb">X</span> });
     const toolbar = html.indexOf(TOOLBAR);
     const start = html.indexOf('<span data-test="tb">X</span>');
-    const controlsWrapper = html.indexOf('<div class="min-w-0 flex-1">', toolbar);
+    const controlsWrapper = html.indexOf('<div class="min-w-0 flex-1 basis-[18rem]">', toolbar);
     const playButton = html.indexOf('aria-label="Play"');
     expect(toolbar).toBeGreaterThan(html.indexOf('data-part="play-view"'));
     expect(start).toBeGreaterThan(toolbar);
@@ -463,6 +466,67 @@ describe('PlayView toolbarStart', () => {
     expect(without).toContain('aria-label="Play"');
     expect(renderWith(state, { toolbarStart: undefined })).toBe(without);
     expect(renderWith(state, { toolbarStart: null })).toBe(without);
+  });
+});
+
+describe('PlayView with the bedside monitor (bedside-monitor 5.1, 5.3, 5.10, 6.1)', () => {
+  const TOOLBAR = 'data-part="play-toolbar"';
+  const monitor: BedsideMonitor = {
+    engine: createTraceEngine(),
+    sound: { on: false, status: 'off', toggle: vi.fn() },
+    reducedMotion: false,
+  };
+
+  function renderWith(state: SessionUiState, withMonitor: boolean): string {
+    return renderToStaticMarkup(
+      <PlayView
+        sim={{
+          state,
+          statusSentence: null,
+          speech: checkedScriptedLine(state.speech, state.caseData),
+          actions: stubActions(),
+          notices: { pauseFailed: false, streamError: null },
+        }}
+        monitor={withMonitor ? monitor : undefined}
+      />,
+    );
+  }
+
+  const state = build(...LOADED, { type: 'sampleReceived', sample: sample(10) });
+
+  it('puts the Sound_Toggle in the toolbar after the playback controls', () => {
+    const html = renderWith(state, true);
+    const toolbar = html.indexOf(TOOLBAR);
+    const playButton = html.indexOf('aria-label="Play"');
+    const toggle = html.indexOf('data-control="sound"');
+    expect(toolbar).toBeGreaterThan(-1);
+    expect(playButton).toBeGreaterThan(toolbar);
+    expect(toggle).toBeGreaterThan(playButton);
+    expect(html).toContain(SOUND_OFF_TEXT);
+  });
+
+  it('shows the Play_Monitor and the Waveform_Note in the patient column, after the Avatar and the StatusLine in the DOM', () => {
+    const html = renderWith(state, true);
+    const column = html.indexOf('data-part="patient-column"');
+    const avatar = html.indexOf('data-part="play-avatar"');
+    const monitorAt = html.indexOf('data-part="play-monitor"');
+    const actions = html.indexOf('data-part="action-column"');
+    expect(avatar).toBeGreaterThan(column);
+    expect(monitorAt).toBeGreaterThan(avatar);
+    expect(actions).toBeGreaterThan(monitorAt);
+    expect(html).toContain(`aria-label="${PLAY_MONITOR_NAME}"`);
+    expect(html).toContain(WAVEFORM_NOTE_TEXT);
+    // From lg the monitor sits in a 9rem column beside the Avatar; below lg it stacks.
+    expect(html).toContain('lg:grid-cols-[minmax(0,1fr)_9rem]');
+    expect(html).toContain('lg:col-start-2');
+  });
+
+  it('without a monitor renders exactly as before', () => {
+    const html = renderWith(state, false);
+    expect(html).not.toContain('data-part="play-monitor"');
+    expect(html).not.toContain('data-control="sound"');
+    expect(html).not.toContain(TOOLBAR);
+    expect(html).toBe(render(state));
   });
 });
 

@@ -57,7 +57,7 @@ export function VitalSign({ label, vital, raw, unit, alarmState, variant = 'tile
   const valueStyle = alarmState === 'normal' && normalColour ? { color: normalColour } : undefined;
 
   return (
-    <div data-part="readout" data-vital={vital} className={`min-w-0 rounded px-1.5 py-0.5 ${bgClass}`}>
+    <div data-part="readout" data-vital={vital} className={`min-w-0 rounded px-1 py-0.5 ${bgClass}`}>
       <div className="truncate text-sm leading-5 text-gray-400">{label}</div>
       <div className="flex items-baseline gap-1">
         <span data-part="readout-value" className={`text-4xl font-bold leading-none tabular-nums ${colorClass}`} style={valueStyle}>
