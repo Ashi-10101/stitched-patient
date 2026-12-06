@@ -49,19 +49,38 @@ export function phaseAdvance(phase: number, dtS: number, ratePerMin: number): Ph
   return { phase: newPhase, cycles };
 }
 
+/** The ECG bumps as [center, halfWidth, amplitude], in P, Q, R, S, T order. */
+const ECG_BUMPS: readonly (readonly [number, number, number])[] = [
+  [0.14, 0.05, 0.12], // P
+  [0.27, 0.015, -0.12], // Q
+  [R_PHASE, 0.015, 1.0], // R
+  [0.33, 0.015, -0.25], // S
+  [0.56, 0.08, 0.30], // T
+];
+
 /**
  * ECG shape: P, Q, R, S, T bumps.
  * Requirement 1.4: Returns value in [-1, 1].
  */
 export function ecgShape(phase: number): number {
-  const p = bump(phase, 0.14, 0.05, 0.12);
-  const q = bump(phase, 0.27, 0.015, -0.12);
-  const r = bump(phase, R_PHASE, 0.015, 1.0);
-  const s = bump(phase, 0.33, 0.015, -0.25);
-  const t = bump(phase, 0.56, 0.08, 0.30);
-  
-  return p + q + r + s + t;
+  let value = 0;
+  for (const [center, halfWidth, amplitude] of ECG_BUMPS) {
+    value += bump(phase, center, halfWidth, amplitude);
+  }
+  return value;
 }
+
+/**
+ * Phases of the narrow peaks and troughs that one sample per device-pixel
+ * column can step over. The ECG bumps do not overlap, so each center is an
+ * extremum of the sum. The Pleth and Capno features span many columns at every
+ * Trace_Window, so they list none.
+ */
+export const TRACE_PEAK_PHASES: Readonly<Record<TraceKind, readonly number[]>> = {
+  ecg: ECG_BUMPS.map(([center]) => center),
+  pleth: [],
+  capno: [],
+};
 
 /**
  * Plethysmograph shape: foot at 0.36, rise to peak at 0.48, fall with dicrotic notch to 0.95.

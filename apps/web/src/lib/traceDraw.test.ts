@@ -7,9 +7,9 @@ import * as fc from 'fast-check';
 import { PBT_PARAMS } from '@/test/pbt';
 import { arbTraceSegment } from '@/test/generators';
 import type { TraceDrawContext, TraceLayout } from './traceDraw';
-import { traceValueAt, drawTraces, shouldRedraw, shouldAnimate } from './traceDraw';
+import { traceValueAt, traceColumnValue, traceRowY, TRACE_ROW_FILL, drawTraces, shouldRedraw, shouldAnimate } from './traceDraw';
 import type { TraceSegment, TraceFrame, TraceEngine } from './traceEngine';
-import { phaseAdvance, ecgShape, plethShape, capnoShape, traceBaseline } from './waveforms';
+import { phaseAdvance, ecgShape, plethShape, capnoShape, traceBaseline, R_PHASE, TRACE_PEAK_PHASES } from './waveforms';
 
 // Feature: bedside-monitor, Property 6: Gaps only for missing values, baselines at rate zero
 // Validates: Requirements 3.4, 3.5
@@ -446,5 +446,139 @@ describe('traceDraw unit tests', () => {
       const moveToCount = moves.filter(c => c.type === 'moveTo').length;
       expect(moveToCount).toBeGreaterThan(1);
     });
+  });
+});
+
+// Found in the 12-05 walkthrough against the real engine: at 177 bpm the R
+// waves on the Monitor_Panel ranged from full height to about half, and on the
+// Play_Monitor the Pleth baseline line was cut by the canvas edge.
+describe('peak columns and row margins', () => {
+  const segment = (heartRate: number, cardiacPhase0: number): TraceSegment => ({
+    startClockS: 0,
+    heartRate,
+    respiratoryRate: 12,
+    etco2Displayed: 38,
+    cardiacPhase0,
+    respiratoryPhase0: 0,
+  });
+
+  it('traceColumnValue keeps every ECG peak that falls in the column', () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: 20, max: 300, noNaN: true }),
+        fc.double({ min: 0, max: 0.999, noNaN: true }),
+        fc.double({ min: 0, max: 30, noNaN: true }),
+        fc.double({ min: 0.0005, max: 0.05, noNaN: true }),
+        (rate, phase0, tS, spanS) => {
+          const segs = [segment(rate, phase0)];
+          const atStart = traceValueAt(segs, 'ecg', tS)!;
+          const value = traceColumnValue(segs, 'ecg', tS, spanS)!;
+          const start = phaseAdvance(phase0, tS, rate).phase;
+          const inColumn = TRACE_PEAK_PHASES.ecg.filter(
+            (p) => (((p - start) % 1) + 1) % 1 < (spanS * rate) / 60,
+          );
+
+          // Never closer to the baseline than the column's own sample.
+          expect(Math.abs(value)).toBeGreaterThanOrEqual(Math.abs(atStart));
+          // Either the column's own sample or the value at one of its peaks.
+          const candidates = [atStart, ...inColumn.map((p) => ecgShape(p))];
+          expect(candidates).toContain(value);
+          // The R peak, the largest bump, always wins when it is in the column.
+          if (inColumn.includes(R_PHASE)) expect(value).toBe(ecgShape(R_PHASE));
+          // No peak in the column: the plain sample.
+          if (inColumn.length === 0) expect(value).toBe(atStart);
+        },
+      ),
+      PBT_PARAMS,
+    );
+  });
+
+  it('traceColumnValue gives the full R height whenever R_PHASE is inside the column', () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: 20, max: 300, noNaN: true }),
+        fc.double({ min: 0, max: 0.999, noNaN: true }),
+        fc.double({ min: 0.0005, max: 0.05, noNaN: true }),
+        fc.double({ min: 0.01, max: 0.99, noNaN: true }),
+        fc.integer({ min: 0, max: 20 }),
+        (rate, phase0, spanS, where, beats) => {
+          // Column start placed so that R_PHASE sits at `where` of the column.
+          const spanPhase = (spanS * rate) / 60;
+          const startPhase = (((R_PHASE - where * spanPhase) % 1) + 1) % 1;
+          const tS = ((((startPhase - phase0) % 1) + 1) % 1 + beats) * (60 / rate);
+          expect(traceColumnValue([segment(rate, phase0)], 'ecg', tS, spanS)).toBe(ecgShape(R_PHASE));
+        },
+      ),
+      PBT_PARAMS,
+    );
+  });
+
+  it('traceColumnValue equals traceValueAt for Pleth, Capno, gaps and rate 0', () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom('ecg' as const, 'pleth' as const, 'capno' as const),
+        fc.constantFrom(0, NaN, 75),
+        fc.double({ min: 0, max: 30, noNaN: true }),
+        fc.double({ min: 0.0005, max: 0.05, noNaN: true }),
+        (kind, rate, tS, spanS) => {
+          const segs = [{ ...segment(rate, 0.2), respiratoryRate: rate }];
+          if (kind === 'ecg' && rate === 75) return; // covered above
+          expect(traceColumnValue(segs, kind, tS, spanS)).toBe(traceValueAt(segs, kind, tS));
+        },
+      ),
+      PBT_PARAMS,
+    );
+    expect(traceColumnValue([], 'ecg', 1, 0.01)).toBeNull();
+  });
+
+  it('draws every R wave at full height on a Play_Monitor-sized canvas at 177 bpm', () => {
+    const tops: number[] = [];
+    let beatTop = Infinity;
+    const ctx: TraceDrawContext = {
+      clearRect: () => {},
+      fillRect: () => {},
+      beginPath: () => {},
+      moveTo: (_x, y) => { beatTop = Math.min(beatTop, y); },
+      lineTo: (_x, y) => {
+        // Close a beat when the trace is back near the baseline after a peak.
+        if (beatTop < 20 && y > 40) { tops.push(beatTop); beatTop = Infinity; }
+        beatTop = Math.min(beatTop, y);
+      },
+      stroke: () => {},
+      strokeStyle: '',
+      fillStyle: '',
+      lineWidth: 1,
+    };
+    const frame: TraceFrame = { branchId: 'b', clockS: 20, segments: [segment(177, 0.37)], sampleSeq: 1 };
+    const layout: TraceLayout = {
+      width: 264,
+      height: 88,
+      background: '#000',
+      rows: [{ kind: 'ecg', windowS: 4, colour: '#0f0', y: 0, height: 88 }],
+      mode: 'strip',
+    };
+    drawTraces(ctx, frame, layout);
+
+    const fullHeight = traceRowY('ecg', ecgShape(R_PHASE), 0, 88);
+    expect(tops.length).toBeGreaterThanOrEqual(10);
+    for (const top of tops) expect(top).toBeCloseTo(fullHeight, 9);
+  });
+
+  it('keeps every trace inside the row with equal margins', () => {
+    const margin = ((1 - TRACE_ROW_FILL) / 2) * 64;
+    for (const kind of ['ecg', 'pleth', 'capno'] as const) {
+      for (let i = 0; i <= 1000; i++) {
+        const phase = i / 1000;
+        const value = kind === 'ecg' ? ecgShape(phase) : kind === 'pleth' ? plethShape(phase) : capnoShape(phase, 60)!;
+        const y = traceRowY(kind, value, 100, 64);
+        expect(y).toBeGreaterThanOrEqual(100 + margin - 1e-9);
+        expect(y).toBeLessThanOrEqual(100 + 64 - margin + 1e-9);
+      }
+    }
+    // Baselines and full scale sit exactly on the margins.
+    expect(traceRowY('pleth', 0, 100, 64)).toBeCloseTo(164 - margin, 9);
+    expect(traceRowY('capno', 1, 100, 64)).toBeCloseTo(100 + margin, 9);
+    expect(traceRowY('ecg', 1, 100, 64)).toBeCloseTo(100 + margin, 9);
+    expect(traceRowY('ecg', -1, 100, 64)).toBeCloseTo(164 - margin, 9);
   });
 });

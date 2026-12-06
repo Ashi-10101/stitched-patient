@@ -5,7 +5,7 @@
 
 import type { TraceFrame, TraceSegment, TraceEngine } from './traceEngine';
 import type { TraceKind } from './waveforms';
-import { phaseAdvance, ecgShape, plethShape, capnoShape, traceBaseline } from './waveforms';
+import { phaseAdvance, ecgShape, plethShape, capnoShape, traceBaseline, TRACE_PEAK_PHASES } from './waveforms';
 
 export interface TraceDrawContext {
   canvas?: { width: number; height: number };
@@ -46,6 +46,19 @@ export const TRACE_WINDOW_PLETH_PLAY_S = 4;
 const SWEEP_ERASE_GAP_FRACTION = 0.04; // 4% erase gap ahead of pen
 
 /**
+ * Share of the row height that the trace spans. The rest is an equal margin
+ * above and below, so the 2 px line at a Pleth or Capno baseline is not cut
+ * by the row edge.
+ */
+export const TRACE_ROW_FILL = 0.9;
+
+/** Canvas y of a trace value: ECG in [-1, 1] about the row middle, Pleth and Capno in [0, 1] from the bottom margin up. */
+export function traceRowY(kind: TraceKind, value: number, rowY: number, rowHeight: number): number {
+  if (kind === 'ecg') return rowY + rowHeight / 2 - value * (rowHeight / 2) * TRACE_ROW_FILL;
+  return rowY + rowHeight * ((1 + TRACE_ROW_FILL) / 2 - value * TRACE_ROW_FILL);
+}
+
+/**
  * Compute trace value at a given Trace_Clock time using segments.
  * null = gap. Uses the segment in effect at t; rate <= 0 gives the baseline; non-finite rate or level gives null.
  * Requirement 3.4, 3.5
@@ -55,53 +68,80 @@ export function traceValueAt(
   kind: TraceKind,
   tS: number
 ): number | null {
-  if (segments.length === 0) return null;
+  const segment = segmentAt(segments, tS);
+  if (segment === null) return null;
 
-  // Find the segment in effect at time tS
-  let effectiveSegment: TraceSegment | null = null;
+  const rate = rateOf(kind, segment);
+  if (!isFinite(rate)) return null;
+  if (rate <= 0) return traceBaseline(kind);
+
+  const step = phaseAdvance(phase0Of(kind, segment), tS - segment.startClockS, rate);
+  return shapeAt(kind, step.phase, segment);
+}
+
+/**
+ * Value drawn for the device-pixel column that covers [tS, tS + spanS): the
+ * value at tS, except that when a TRACE_PEAK_PHASES entry falls inside the
+ * column, the value at that phase replaces it if it lies farther from the
+ * baseline. One sample per column would otherwise step over a narrow peak such
+ * as the R wave, and its drawn height would change from beat to beat with the
+ * column width and the heart rate. Gaps and baselines are those of traceValueAt.
+ */
+export function traceColumnValue(
+  segments: readonly TraceSegment[],
+  kind: TraceKind,
+  tS: number,
+  spanS: number
+): number | null {
+  const value = traceValueAt(segments, kind, tS);
+  if (value === null) return null;
+
+  const peaks = TRACE_PEAK_PHASES[kind];
+  const segment = segmentAt(segments, tS);
+  if (peaks.length === 0 || segment === null || !(spanS > 0)) return value;
+
+  const rate = rateOf(kind, segment);
+  if (!isFinite(rate) || rate <= 0) return value;
+
+  const start = phaseAdvance(phase0Of(kind, segment), tS - segment.startClockS, rate).phase;
+  const span = (spanS * rate) / 60;
+  const baseline = traceBaseline(kind);
+  let best = value;
+  for (const peak of peaks) {
+    const ahead = (((peak - start) % 1) + 1) % 1;
+    if (ahead >= span) continue;
+    const atPeak = shapeAt(kind, peak, segment);
+    if (atPeak !== null && Math.abs(atPeak - baseline) > Math.abs(best - baseline)) best = atPeak;
+  }
+  return best;
+}
+
+/** The segment in effect at tS: the last one that starts at or before tS. */
+function segmentAt(segments: readonly TraceSegment[], tS: number): TraceSegment | null {
   for (let i = segments.length - 1; i >= 0; i--) {
-    if (segments[i].startClockS <= tS) {
-      effectiveSegment = segments[i];
-      break;
-    }
+    if (segments[i].startClockS <= tS) return segments[i];
   }
-
-  if (!effectiveSegment) return null;
-
-  const dtS = tS - effectiveSegment.startClockS;
-
-  if (kind === 'ecg') {
-    const rate = effectiveSegment.heartRate;
-    if (!isFinite(rate)) return null;
-    if (rate <= 0) return traceBaseline('ecg');
-
-    const step = phaseAdvance(effectiveSegment.cardiacPhase0, dtS, rate);
-    return ecgShape(step.phase);
-  } else if (kind === 'pleth') {
-    const rate = effectiveSegment.heartRate;
-    if (!isFinite(rate)) return null;
-    if (rate <= 0) return traceBaseline('pleth');
-
-    const step = phaseAdvance(effectiveSegment.cardiacPhase0, dtS, rate);
-    return plethShape(step.phase);
-  } else if (kind === 'capno') {
-    const rate = effectiveSegment.respiratoryRate;
-    const etco2 = effectiveSegment.etco2Displayed;
-
-    if (!isFinite(rate)) return null;
-    if (rate <= 0) return traceBaseline('capno');
-
-    const step = phaseAdvance(effectiveSegment.respiratoryPhase0, dtS, rate);
-    return capnoShape(step.phase, etco2);
-  }
-
   return null;
+}
+
+function rateOf(kind: TraceKind, segment: TraceSegment): number {
+  return kind === 'capno' ? segment.respiratoryRate : segment.heartRate;
+}
+
+function phase0Of(kind: TraceKind, segment: TraceSegment): number {
+  return kind === 'capno' ? segment.respiratoryPhase0 : segment.cardiacPhase0;
+}
+
+function shapeAt(kind: TraceKind, phase: number, segment: TraceSegment): number | null {
+  if (kind === 'ecg') return ecgShape(phase);
+  if (kind === 'pleth') return plethShape(phase);
+  return capnoShape(phase, segment.etco2Displayed);
 }
 
 /**
  * Draw all traces into the canvas context.
  * null frame clears to background and strokes nothing.
- * One point per device-pixel column.
+ * One point per device-pixel column, at traceColumnValue for the time the column covers.
  * A null value ends the sub-path, next finite value starts with moveTo.
  * Sweep: x = ((t mod W) / W) · width with 4% erase gap ahead of pen.
  * Strip: x = ((t − (clock − W)) / W) · width.
@@ -175,7 +215,7 @@ export function drawTraces(ctx: TraceDrawContext, frame: TraceFrame | null, layo
         }
       }
 
-      const value = traceValueAt(segments, kind, t);
+      const value = traceColumnValue(segments, kind, t, windowS / numPoints);
 
       let x: number;
       if (mode === 'sweep') {
@@ -189,18 +229,7 @@ export function drawTraces(ctx: TraceDrawContext, frame: TraceFrame | null, layo
         pathStarted = false;
         prevX = null;
       } else {
-        // Map value to y coordinate
-        // Assume value range is normalized; map to row
-        let mappedY: number;
-        if (kind === 'ecg') {
-          // ECG is [-1, 1], center it
-          mappedY = rowY + rowHeight / 2 - value * (rowHeight / 2) * 0.9;
-        } else if (kind === 'pleth' || kind === 'capno') {
-          // [0, 1], invert so 1 is at top
-          mappedY = rowY + rowHeight * (1 - value * 0.9);
-        } else {
-          mappedY = rowY + rowHeight / 2;
-        }
+        const mappedY = traceRowY(kind, value, rowY, rowHeight);
 
         // In sweep mode, detect wrap: if x is less than prevX, we've wrapped around
         if (mode === 'sweep' && prevX !== null && x < prevX) {

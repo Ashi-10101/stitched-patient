@@ -92,6 +92,11 @@ export function WaveformCanvas({ engine, rows, widthCss, heightCss, reducedMotio
     // Draw nothing when getContext('2d') is null (Req 2.11).
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+    // Round joins: with the default miter join, the tip of a one-column R wave
+    // overshoots by up to 10 line widths, more on some beats than others.
+    // Set after the size, because setting the size resets the context state.
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
 
     const mode: TraceLayout['mode'] = reducedMotion ? 'strip' : 'sweep';
     const layout: TraceLayout = {
