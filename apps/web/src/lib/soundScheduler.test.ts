@@ -281,7 +281,9 @@ describe('beeps on R peaks property test', () => {
       ),
       PBT_PARAMS
     );
-  });
+    // 300 rates × 3 sample intervals of fake-clock steps: 1.3 to 4.9 s alone,
+    // over the 5 s default when the full suite shares the CPU (12-05).
+  }, 30_000);
 });
 
 // Feature: bedside-monitor, Property 13: Sound side symmetry
