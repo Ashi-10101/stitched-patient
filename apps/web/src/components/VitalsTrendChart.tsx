@@ -11,6 +11,16 @@ interface VitalsTrendChartProps {
   history: VitalSigns[];
 }
 
+/** Whole minutes inside the time range, so the axis reads 60, 120, 180 s; auto ticks under two minutes. */
+export function minuteTicks(times: readonly number[]): number[] | undefined {
+  if (times.length === 0) return undefined;
+  const lo = Math.min(...times);
+  const hi = Math.max(...times);
+  const ticks: number[] = [];
+  for (let t = Math.ceil(lo / 60) * 60; t <= hi; t += 60) ticks.push(t);
+  return ticks.length >= 2 ? ticks : undefined;
+}
+
 export function VitalsTrendChart({ history }: VitalsTrendChartProps) {
   // Format data for recharts
   const data = history.map(v => ({
@@ -26,8 +36,12 @@ export function VitalsTrendChart({ history }: VitalsTrendChartProps) {
       <ResponsiveContainer width="100%" height={250}>
         <LineChart data={data}>
           <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
-          <XAxis 
-            dataKey="time" 
+          <XAxis
+            dataKey="time"
+            type="number"
+            domain={['dataMin', 'dataMax']}
+            allowDecimals={false}
+            ticks={minuteTicks(data.map((d) => d.time))}
             stroke="#9CA3AF"
             label={{ value: 'Time (s)', position: 'insideBottom', offset: -5, fill: '#9CA3AF' }}
           />

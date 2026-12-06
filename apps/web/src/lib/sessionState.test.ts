@@ -365,6 +365,25 @@ describe('sampleReceived: history, Ending and Ending snapshot', () => {
     expect(state.avatar).not.toEqual(avatars.get(LOST_AT));
     expect(state.endingSnapshot).toEqual(avatars.get(LOST_AT));
   });
+
+  it('replaces the last entry when a paused re-send repeats its simulation_time', () => {
+    // 100 samples, then 500 re-sends of t = 100 as during a long pause.
+    let state = loaded(caseData);
+    const first = SAMPLES.slice(0, 100);
+    for (const s of first) state = reduce(state, { type: 'sampleReceived', sample: s });
+    const resent = { ...first[99], heart_rate: 77 };
+    for (let i = 0; i < 500; i++) state = reduce(state, { type: 'sampleReceived', sample: resent });
+
+    expect(state.history).toHaveLength(100);
+    expect(state.history.slice(0, 99)).toEqual(first.slice(0, 99));
+    expect(state.history[99]).toEqual(resent);
+    expect(state.latestSample).toEqual(resent);
+
+    // Playback resumes: the next new time appends again.
+    state = reduce(state, { type: 'sampleReceived', sample: SAMPLES[100] });
+    expect(state.history).toHaveLength(101);
+    expect(state.history[100]).toEqual(SAMPLES[100]);
+  });
 });
 
 describe('sampleReceived: inputs passed to the Avatar_Mapper', () => {

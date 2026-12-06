@@ -369,11 +369,17 @@ function onSample(state: SessionUiState, sample: VitalSigns): SessionUiState {
   const guard = state.staleGuard;
   if (guard !== null && sample.simulation_time > guard.maxTime) return state;
 
-  // 2. Latest sample and capped history.
+  // 2. Latest sample and capped history. While paused the service re-sends the
+  // cached sample at 1 Hz with the same simulation_time, so a sample at the
+  // time of the last entry replaces it: a long pause must not fill the history
+  // with copies and push the trend out.
+  const last = state.history[state.history.length - 1];
   const history =
-    state.history.length >= HISTORY_LIMIT
-      ? [...state.history.slice(state.history.length - HISTORY_LIMIT + 1), sample]
-      : [...state.history, sample];
+    last !== undefined && last.simulation_time === sample.simulation_time
+      ? [...state.history.slice(0, -1), sample]
+      : state.history.length >= HISTORY_LIMIT
+        ? [...state.history.slice(state.history.length - HISTORY_LIMIT + 1), sample]
+        : [...state.history, sample];
 
   // 3. First positive tidal volume of the Session.
   let firstPositiveTidalVolumeMl = state.firstPositiveTidalVolumeMl;
