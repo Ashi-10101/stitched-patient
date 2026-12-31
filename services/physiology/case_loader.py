@@ -1,4 +1,5 @@
 """Case file loading and validation."""
+import re
 import yaml
 import jsonschema
 from dataclasses import dataclass
@@ -10,6 +11,10 @@ from case_resolver import check_case, resolve_all
 
 CASES_DIR = Path("/app/cases")
 SCHEMA_PATH = CASES_DIR / "case-schema.json"
+
+
+# case_id 来自请求体、直接拼进路径：只认文件名里会出现的字符，带 ../ 或绝对路径的读不到别处
+CASE_ID_RE = re.compile(r"[A-Za-z0-9_-]+")
 
 
 class CaseLoadError(Exception):
@@ -51,6 +56,9 @@ def load_case_with_variants(case_id: str) -> LoadedCase:
     Raises:
         CaseLoadError: If case file not found or validation fails
     """
+    if not CASE_ID_RE.fullmatch(case_id):
+        raise CaseLoadError(f"Case file not found: {case_id}")
+
     case_path = CASES_DIR / f"{case_id}.yaml"
 
     if not case_path.exists():

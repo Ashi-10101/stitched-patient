@@ -7,7 +7,7 @@ services:
       dockerfile: Dockerfile
     platform: linux/amd64
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"   # 没有鉴权，只给本机用
     volumes:
       - ./cases:/app/cases:ro
     environment:
@@ -23,13 +23,9 @@ services:
       context: ./apps/web
       dockerfile: Dockerfile
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       - PHYSIOLOGY_URL=http://physiology:8000
       - NODE_ENV=development
     depends_on:
       - physiology
-    volumes:
-      - ./apps/web:/app
-      - /app/node_modules
-      - /app/.next
