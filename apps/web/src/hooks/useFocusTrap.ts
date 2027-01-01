@@ -110,7 +110,7 @@ function focusableIn(container: HTMLElement): HTMLElement[] {
  * when focus has left the container (for example after a pointer click).
  * When traps are nested, only the topmost one handles keys.
  */
-export function useFocusTrap(containerRef: RefObject<HTMLElement>, options: FocusTrapOptions): void {
+export function useFocusTrap(containerRef: RefObject<HTMLElement | null>, options: FocusTrapOptions): void {
   const { active } = options;
   const onEscapeRef = useRef(options.onEscape);
   const returnFocusRef = useRef(options.returnFocusTo);

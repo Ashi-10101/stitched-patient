@@ -231,7 +231,7 @@ export interface RewindPanelProps {
   open: boolean;
   sim: Pick<SimulationSession, 'state' | 'actions'>;
   /** The Rewind button outside the panel; gets focus back when the panel closes without a fork. */
-  rewindButtonRef: RefObject<HTMLElement>;
+  rewindButtonRef: RefObject<HTMLElement | null>;
   /** Asks the parent to set `open` to false. */
   onClose: () => void;
 }
@@ -343,7 +343,7 @@ export function RewindPanel({ open, sim, rewindButtonRef, onClose }: RewindPanel
   // useFocusTrap resolves `returnFocusTo` only in its cleanup, when the trap deactivates.
   // This stable ref-like object reads `forkedRef` at that moment, so focus goes back to the
   // Rewind button on Close or Escape but not after a successful fork, whatever the render order.
-  const returnFocusTo = useMemo<RefObject<HTMLElement>>(
+  const returnFocusTo = useMemo<RefObject<HTMLElement | null>>(
     () => ({
       get current() {
         return forkedRef.current ? null : rewindButtonRef.current;
